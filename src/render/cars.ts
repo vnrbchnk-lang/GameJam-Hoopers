@@ -48,7 +48,10 @@ export function drawTrafficRear(a: RearCarArgs): void {
   const { ctx, x, y, unit, car, time, pal } = a;
   const size = SIZE[car.kind] ?? SIZE.car;
   const w = unit * size.w;
-  const h = w * size.h;
+  const fullH = w * size.h;
+  // Задняя часть ниже, сверху видно крышу — камера смотрит вниз.
+  const h = fullH * 0.84;
+  const roofH = fullH * 0.2;
   const body = CAR_COLORS[car.color % CAR_COLORS.length];
   const bob = Math.sin(time * 2.1 + car.id) * Math.min(1.4, w * 0.012);
 
@@ -62,6 +65,18 @@ export function drawTrafficRear(a: RearCarArgs): void {
 
   const left = -w / 2;
   const top = -h;
+
+  // Крыша: трапеция, сужается к дальней кромке.
+  ctx.fillStyle = body.body;
+  ctx.beginPath();
+  ctx.moveTo(left + w * 0.03, top + h * 0.05);
+  ctx.lineTo(left + w * 0.97, top + h * 0.05);
+  ctx.lineTo(left + w * 0.88, top - roofH);
+  ctx.lineTo(left + w * 0.12, top - roofH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillRect(left + w * 0.12, top - roofH * 0.32, w * 0.76, Math.max(1, roofH * 0.12));
 
   // Колёса.
   ctx.fillStyle = '#11151a';
@@ -158,10 +173,10 @@ export function drawTrafficRear(a: RearCarArgs): void {
   ctx.textBaseline = 'middle';
   ctx.fillText('55', 0, -h * 0.125);
 
-  // Снег на крыше.
+  // Снег на дальней кромке крыши.
   ctx.fillStyle = rgba(pal.snow, 0.9);
   ctx.beginPath();
-  ctx.ellipse(0, top + h * 0.1, w * 0.4, Math.max(1.5, w * 0.04), 0, 0, Math.PI * 2);
+  ctx.ellipse(0, top - roofH * 0.55, w * 0.36, Math.max(1.5, w * 0.045), 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (car.kind === 'snowplow') {
@@ -195,11 +210,14 @@ interface PlayerVanArgs {
   passengerHeads: number;
 }
 
-/** Маршрутка сзади — главный герой кадра. */
+/** Маршрутка сзади-сверху — главный герой кадра. */
 export function drawPlayerVan(a: PlayerVanArgs): void {
   const { ctx, x, y, unit, time, speed, braking, boarding, laneLean, pal, passengerHeads } = a;
-  const w = unit * 0.8;
-  const h = w * 1.16;
+  // Кузов уже, чем полоса: с высокой камеры видно дорогу поверх крыши.
+  const w = unit * 0.64;
+  const fullH = w * 1.08;
+  const h = fullH * 0.8;
+  const roofH = fullH * 0.3;
   const bob = Math.sin(time * (2.2 + speed * 0.02)) * Math.min(2, w * 0.014);
   const tilt = laneLean * 0.035;
 
@@ -210,7 +228,7 @@ export function drawPlayerVan(a: PlayerVanArgs): void {
   // Тень.
   ctx.fillStyle = 'rgba(0,0,0,0.38)';
   ctx.beginPath();
-  ctx.ellipse(0, 6, w * 0.56, w * 0.1, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 6, w * 0.58, w * 0.11, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Выхлоп.
@@ -226,41 +244,90 @@ export function drawPlayerVan(a: PlayerVanArgs): void {
 
   // Колёса.
   ctx.fillStyle = '#0e1318';
-  ctx.fillRect(-w * 0.43, -h * 0.2, w * 0.15, h * 0.18);
-  ctx.fillRect(w * 0.28, -h * 0.2, w * 0.15, h * 0.18);
+  ctx.fillRect(-w * 0.44, -h * 0.17, w * 0.15, h * 0.16);
+  ctx.fillRect(w * 0.29, -h * 0.17, w * 0.15, h * 0.16);
 
-  // Кузов.
+  // Крыша: ближняя кромка шире дальней — камера смотрит сверху.
+  const roofNear = -h;
+  const roofFar = -h - roofH;
+  ctx.fillStyle = '#b7a88e';
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.5, roofNear);
+  ctx.lineTo(w * 0.5, roofNear);
+  ctx.lineTo(w * 0.39, roofFar);
+  ctx.quadraticCurveTo(0, roofFar - h * 0.03, -w * 0.39, roofFar);
+  ctx.closePath();
+  ctx.fill();
+  // Снег на всей крыше: светлая плоскость, а не торец кузова.
+  const roofSnow = ctx.createLinearGradient(0, roofNear, 0, roofFar);
+  roofSnow.addColorStop(0, 'rgba(232,236,236,0.95)');
+  roofSnow.addColorStop(0.55, 'rgba(246,239,223,0.98)');
+  roofSnow.addColorStop(1, 'rgba(214,224,228,0.98)');
+  ctx.fillStyle = roofSnow;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.46, roofNear - h * 0.01);
+  ctx.lineTo(w * 0.46, roofNear - h * 0.01);
+  ctx.lineTo(w * 0.36, roofFar + h * 0.03);
+  ctx.quadraticCurveTo(0, roofFar + h * 0.005, -w * 0.36, roofFar + h * 0.03);
+  ctx.closePath();
+  ctx.fill();
+  // Наледь и следы на крыше.
+  ctx.strokeStyle = 'rgba(150,170,180,0.28)';
+  ctx.lineWidth = Math.max(1, w * 0.008);
+  for (const off of [-0.28, 0.05, 0.24]) {
+    ctx.beginPath();
+    ctx.moveTo(w * off, roofNear - h * 0.05);
+    ctx.lineTo(w * off * 0.82, roofFar + h * 0.08);
+    ctx.stroke();
+  }
+  // Рейлинги.
+  ctx.strokeStyle = 'rgba(70,60,44,0.5)';
+  ctx.lineWidth = Math.max(1, w * 0.012);
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath();
+    ctx.moveTo(side * w * 0.44, roofNear - h * 0.04);
+    ctx.lineTo(side * w * 0.34, roofFar + h * 0.04);
+    ctx.stroke();
+  }
+  // Вентиляционный люк.
+  ctx.fillStyle = 'rgba(120,105,80,0.45)';
+  ctx.fillRect(-w * 0.1, roofFar + h * 0.27, w * 0.2, h * 0.055);
+  // Тёмная кромка крыши над задней панелью.
+  ctx.fillStyle = 'rgba(50,44,36,0.55)';
+  ctx.fillRect(-w * 0.49, roofNear - h * 0.02, w * 0.98, Math.max(1.5, h * 0.018));
+
+  // Кузов (задняя панель).
   ctx.fillStyle = '#d8c9a8';
   roundRect(ctx, -w * 0.5, -h, w, h * 0.98, w * 0.08);
   ctx.fill();
   ctx.fillStyle = '#f1e4c8';
-  roundRect(ctx, -w * 0.48, -h * 0.96, w * 0.96, h * 0.86, w * 0.07);
+  roundRect(ctx, -w * 0.48, -h * 0.97, w * 0.96, h * 0.88, w * 0.07);
   ctx.fill();
 
   // Задние двери.
   ctx.strokeStyle = 'rgba(70,60,44,0.35)';
   ctx.lineWidth = Math.max(1, w * 0.008);
   ctx.beginPath();
-  ctx.moveTo(0, -h * 0.9);
-  ctx.lineTo(0, -h * 0.18);
+  ctx.moveTo(0, -h * 0.92);
+  ctx.lineTo(0, -h * 0.16);
   ctx.stroke();
   ctx.fillStyle = 'rgba(120,100,70,0.18)';
-  ctx.fillRect(-w * 0.44, -h * 0.88, w * 0.37, h * 0.62);
-  ctx.fillRect(w * 0.07, -h * 0.88, w * 0.37, h * 0.62);
+  ctx.fillRect(-w * 0.44, -h * 0.9, w * 0.37, h * 0.64);
+  ctx.fillRect(w * 0.07, -h * 0.9, w * 0.37, h * 0.64);
 
   // Тёплое заднее стекло.
-  const glass = ctx.createLinearGradient(0, -h * 0.88, 0, -h * 0.62);
+  const glass = ctx.createLinearGradient(0, -h * 0.9, 0, -h * 0.6);
   glass.addColorStop(0, '#1a2b36');
   glass.addColorStop(1, '#2e4752');
   ctx.fillStyle = glass;
-  roundRect(ctx, -w * 0.35, -h * 0.88, w * 0.7, h * 0.26, w * 0.04);
+  roundRect(ctx, -w * 0.35, -h * 0.9, w * 0.7, h * 0.27, w * 0.04);
   ctx.fill();
   // Пассажиры за стеклом.
   if (passengerHeads > 0) {
     const shown = Math.min(3, passengerHeads);
     for (let i = 0; i < shown; i += 1) {
       const hx = -w * 0.2 + i * w * 0.2;
-      const hy = -h * 0.64 + Math.sin(time * 1.8 + i) * 1.2;
+      const hy = -h * 0.66 + Math.sin(time * 1.8 + i) * 1.2;
       ctx.fillStyle = '#d9a276';
       ctx.beginPath();
       ctx.arc(hx, hy, w * 0.035, 0, Math.PI * 2);
@@ -275,8 +342,8 @@ export function drawPlayerVan(a: PlayerVanArgs): void {
   ctx.fillStyle = 'rgba(190,225,240,0.12)';
   ctx.beginPath();
   ctx.moveTo(-w * 0.3, -h * 0.64);
-  ctx.lineTo(-w * 0.05, -h * 0.88);
-  ctx.lineTo(w * 0.02, -h * 0.88);
+  ctx.lineTo(-w * 0.05, -h * 0.9);
+  ctx.lineTo(w * 0.02, -h * 0.9);
   ctx.lineTo(-w * 0.2, -h * 0.64);
   ctx.closePath();
   ctx.fill();
@@ -289,25 +356,25 @@ export function drawPlayerVan(a: PlayerVanArgs): void {
 
   // Номер 347 и город.
   ctx.fillStyle = '#121820';
-  ctx.font = `900 ${Math.max(10, w * 0.12)}px Unbounded, sans-serif`;
+  ctx.font = `900 ${Math.max(9, w * 0.12)}px Unbounded, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('347', 0, -h * 0.48);
+  ctx.fillText('347', 0, -h * 0.5);
   ctx.fillStyle = 'rgba(18,24,32,0.62)';
   ctx.font = `800 ${Math.max(4, w * 0.035)}px Onest, sans-serif`;
-  ctx.fillText('ОМСК · 347', 0, -h * 0.42);
+  ctx.fillText('ОМСК · 347', 0, -h * 0.43);
 
   // Фонари.
   const light = braking || boarding ? '#ff3b2b' : '#e3543c';
   ctx.fillStyle = light;
-  ctx.fillRect(-w * 0.42, -h * 0.27, w * 0.18, h * 0.085);
-  ctx.fillRect(w * 0.24, -h * 0.27, w * 0.18, h * 0.085);
+  ctx.fillRect(-w * 0.42, -h * 0.28, w * 0.18, h * 0.085);
+  ctx.fillRect(w * 0.24, -h * 0.28, w * 0.18, h * 0.085);
   if (braking || boarding) {
     ctx.shadowColor = '#ff3b2b';
     ctx.shadowBlur = w * 0.18;
     ctx.fillStyle = 'rgba(255,59,43,0.7)';
-    ctx.fillRect(-w * 0.46, -h * 0.3, w * 0.26, h * 0.12);
-    ctx.fillRect(w * 0.2, -h * 0.3, w * 0.26, h * 0.12);
+    ctx.fillRect(-w * 0.46, -h * 0.31, w * 0.26, h * 0.12);
+    ctx.fillRect(w * 0.2, -h * 0.31, w * 0.26, h * 0.12);
     ctx.shadowBlur = 0;
   }
 
@@ -319,16 +386,6 @@ export function drawPlayerVan(a: PlayerVanArgs): void {
   ctx.fillStyle = '#121820';
   ctx.font = `800 ${Math.max(5, w * 0.045)}px Onest, sans-serif`;
   ctx.fillText('347', 0, -h * 0.125);
-
-  // Снег на крыше.
-  ctx.fillStyle = rgba(pal.snow, 0.95);
-  ctx.beginPath();
-  ctx.moveTo(-w * 0.48, -h * 0.98);
-  ctx.quadraticCurveTo(0, -h * 1.05, w * 0.48, -h * 0.98);
-  ctx.lineTo(w * 0.48, -h * 0.94);
-  ctx.quadraticCurveTo(0, -h * 1.0, -w * 0.48, -h * 0.94);
-  ctx.closePath();
-  ctx.fill();
 
   ctx.restore();
 }

@@ -832,7 +832,7 @@ export class App {
     const kmh = Math.round(s.speed);
     this.hud.speedoValue.textContent = String(kmh);
     this.hud.speedoValue.style.color = s.speed <= 30 ? 'var(--teal)' : 'var(--paper)';
-    this.hud.speedoFill.style.strokeDasharray = `${clamp(kmh / 90, 0, 1) * 75} 100`;
+    this.hud.speedoFill.style.strokeDasharray = `${clamp(kmh / 115, 0, 1) * 75} 100`;
     this.hud.timerFill.style.width = `${clamp((s.timeLeft / ROUTE.duration) * 100, 0, 100)}%`;
     this.hud.timerFill.style.background = s.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.hud.seats.textContent = `${s.onboard}/${ROUTE.capacity}`;

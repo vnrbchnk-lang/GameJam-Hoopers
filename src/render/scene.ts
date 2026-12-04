@@ -50,7 +50,7 @@ export class Scene {
     const lane = state?.laneFloat ?? 1;
     return {
       x: laneX(cam, lane, 1),
-      y: cam.playerY - laneWidth(cam, 1) * 0.95 - 16,
+      y: cam.playerY - laneWidth(cam, 1) * 0.78 - 10,
     };
   }
 
@@ -192,7 +192,7 @@ function drawSpeedLinesRear(
   pal: Palette,
   time: number,
 ): void {
-  const k = Math.max(0, (state.speed - 52) / 34);
+  const k = Math.max(0, (state.speed - 66) / 40);
   if (k <= 0) return;
   const cx = cam.w / 2;
   const cy = cam.horizon + 6;

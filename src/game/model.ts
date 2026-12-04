@@ -11,10 +11,10 @@ import type {
 import { clamp, lerp, makeRng } from '../utils/math';
 
 const PX_PER_KMH = 12;
-const CRUISE = 64;
-const MAX_SPEED = 86;
-const ACCEL = 17;
-const BRAKE = 54;
+const CRUISE = 82;
+const MAX_SPEED = 110;
+const ACCEL = 22;
+const BRAKE = 62;
 const VAN_LEN = 230;
 const STOP_ZONE = 1200;
 const BOARD_SPEED = 30;

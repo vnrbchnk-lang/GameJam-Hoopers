@@ -1,8 +1,9 @@
 import { clamp } from '../utils/math';
 
 /**
- * Перспектива «из-за маршрутки»: дорога уходит к горизонту,
- * полосы сходятся, объекты уменьшаются с расстоянием.
+ * Перспектива «сверху-сзади»: камера поднята над маршруткой и смотрит
+ * вниз на дорогу. Горизонт выше, ближний план растянут, дальний сжат —
+ * так видно полосы и трафик поверх крыши, а не только заднее стекло.
  */
 export interface Camera3D {
   w: number;
@@ -26,16 +27,16 @@ export function makeCamera(
   w: number,
   h: number,
   playerZ: number,
-  viewDistance = 11_000,
+  viewDistance = 10_000,
 ): Camera3D {
   const portrait = h > w * 1.12;
   return {
     w,
     h,
     portrait,
-    horizon: h * (portrait ? 0.31 : 0.38),
-    playerY: h * (portrait ? 0.8 : 0.84),
-    roadWidth: clamp(w * (portrait ? 0.9 : 0.84), 300, 1040),
+    horizon: h * (portrait ? 0.27 : 0.32),
+    playerY: h * (portrait ? 0.85 : 0.87),
+    roadWidth: clamp(w * (portrait ? 0.92 : 0.86), 300, 1080),
     viewDistance,
     playerZ,
   };
@@ -45,7 +46,8 @@ export function projectZ(cam: Camera3D, z: number): Projected | null {
   const d = z - cam.playerZ;
   if (d < -500 || d > cam.viewDistance) return null;
   const t = clamp(1 - Math.max(0, d) / cam.viewDistance, 0, 1);
-  const scale = Math.pow(t, 1.4);
+  // Показатель выше 1.4 даёт сжатие дальнего плана: эффект высокой камеры.
+  const scale = Math.pow(t, 1.75);
   return {
     x: cam.w / 2,
     y: cam.horizon + (cam.playerY - cam.horizon) * scale,
