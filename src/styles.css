@@ -1060,8 +1060,8 @@ button {
   display: flex;
   gap: 20px;
   transform: translateX(-50%);
-  color: rgba(246, 239, 223, 0.44);
-  font-size: 10px;
+  color: rgba(246, 239, 223, 0.58);
+  font-size: clamp(11px, 0.82vw, 14px);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1071,15 +1071,15 @@ button {
 .hud__hint kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 20px;
-  height: 20px;
+  min-width: 22px;
+  height: 22px;
   margin-right: 4px;
   padding: 0 5px;
-  border: 1px solid rgba(246, 239, 223, 0.22);
+  border: 1px solid rgba(246, 239, 223, 0.28);
   border-radius: 4px;
   background: rgba(7, 13, 21, 0.4);
   font-family: var(--font-body);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -1190,7 +1190,10 @@ button {
     top: calc(max(clamp(10px, 1.6vw, 22px), var(--safe-t)) + 122px);
   }
   .radio {
-    max-width: min(270px, 72vw);
+    max-width: min(250px, calc(100vw - 160px));
+  }
+  .radio p {
+    font-size: 14px;
   }
   .toasts {
     top: 38%;
@@ -1207,11 +1210,11 @@ button {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  max-width: min(370px, 68vw);
-  padding: 10px 13px;
-  border-left: 2px solid var(--red);
-  border-radius: 0 8px 8px 0;
-  background: rgba(7, 13, 21, 0.78);
+  max-width: min(440px, 74vw);
+  padding: 13px 17px;
+  border-left: 3px solid var(--red);
+  border-radius: 0 10px 10px 0;
+  background: rgba(7, 13, 21, 0.82);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(12px);
   opacity: 0;
@@ -1239,16 +1242,16 @@ button {
 .radio b {
   display: block;
   color: var(--red-2);
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.2em;
 }
 
 .radio p {
-  margin: 3px 0 0;
-  color: rgba(246, 239, 223, 0.9);
-  font-size: 11px;
-  line-height: 1.4;
+  margin: 5px 0 0;
+  color: rgba(246, 239, 223, 0.94);
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.45;
 }
 
 .radio--passenger {
@@ -1289,20 +1292,20 @@ button {
 }
 
 .combo span {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
 }
 
 .combo b {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 26px;
   line-height: 1;
 }
 
 .combo em {
   margin-left: 5px;
-  color: rgba(246, 239, 223, 0.55);
-  font-size: 8px;
+  color: rgba(246, 239, 223, 0.62);
+  font-size: 10px;
   font-style: normal;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -1325,15 +1328,17 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 10px 14px;
   border: 1px solid rgba(246, 239, 223, 0.14);
-  border-radius: 7px;
-  background: rgba(7, 13, 21, 0.82);
+  border-radius: 8px;
+  background: rgba(7, 13, 21, 0.86);
   color: var(--paper);
-  font-size: 10px;
+  font-size: clamp(12px, 0.9vw, 15px);
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
   text-transform: uppercase;
+  max-width: min(430px, 82vw);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
   backdrop-filter: blur(10px);
   animation: toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -1370,7 +1375,7 @@ button {
   left: 50%;
   top: calc(clamp(10px, 1.6vw, 22px) + 142px);
   z-index: 6;
-  width: min(480px, 86vw);
+  width: min(540px, 88vw);
   transform: translateX(-50%) translateY(10px);
   opacity: 0;
   pointer-events: none;
@@ -1382,14 +1387,21 @@ button {
   transform: translateX(-50%) translateY(0);
 }
 
+/* Пока идёт обучение, не засоряем экран радио, тостами и спидометром. */
+body.is-tutorial .radio,
+body.is-tutorial .speedo {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
 .tutorial__card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 15px;
-  border: 1px solid rgba(245, 196, 81, 0.36);
-  border-radius: 11px;
-  background: rgba(8, 14, 22, 0.88);
+  gap: 16px;
+  padding: 15px 19px;
+  border: 1px solid rgba(245, 196, 81, 0.4);
+  border-radius: 12px;
+  background: rgba(8, 14, 22, 0.92);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
   backdrop-filter: blur(14px);
 }
@@ -1398,36 +1410,36 @@ button {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: var(--yellow);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 900;
 }
 
 .tutorial__copy strong {
   display: block;
-  font-size: 12px;
+  font-size: clamp(15px, 1.15vw, 19px);
   font-weight: 800;
 }
 
 .tutorial__copy p {
-  margin: 3px 0 0;
-  color: rgba(246, 239, 223, 0.62);
-  font-size: 10px;
-  line-height: 1.4;
+  margin: 4px 0 0;
+  color: rgba(246, 239, 223, 0.72);
+  font-size: clamp(13px, 0.95vw, 16px);
+  line-height: 1.45;
 }
 
 .tutorial__skip {
   margin-left: auto;
-  padding: 4px;
+  padding: 6px;
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -2592,14 +2604,14 @@ body.is-standalone .screen--menu {
 .location span {
   color: var(--yellow);
   font-family: var(--font-display);
-  font-size: clamp(13px, 1.6vw, 22px);
+  font-size: clamp(16px, 1.7vw, 24px);
   font-weight: 700;
   letter-spacing: 0.08em;
 }
 
 .location strong {
-  color: rgba(246, 239, 223, 0.55);
-  font-size: 8px;
+  color: rgba(246, 239, 223, 0.68);
+  font-size: clamp(9px, 0.7vw, 11px);
   font-weight: 700;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -2628,25 +2640,25 @@ body.is-standalone .screen--menu {
     display: none;
   }
   .tutorial {
-    top: calc(clamp(10px, 1.6vw, 22px) + 96px);
+    top: calc(clamp(10px, 1.6vw, 22px) + 126px);
     bottom: auto;
-    width: min(640px, 92vw);
+    width: min(540px, 90vw);
   }
   .tutorial__card {
-    padding: 9px 12px;
-    gap: 10px;
+    padding: 12px 14px;
+    gap: 12px;
   }
   .tutorial__num {
-    width: 26px;
-    height: 26px;
-    font-size: 11px;
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
   }
   .tutorial__copy strong {
-    font-size: 11px;
+    font-size: 14px;
   }
   .tutorial__copy p {
-    font-size: 9px;
-    line-height: 1.35;
+    font-size: 12px;
+    line-height: 1.4;
   }
 }
 
@@ -2720,10 +2732,12 @@ body.is-standalone .screen--menu {
   }
   .radio {
     top: 76px;
-    padding: 7px 10px;
+    padding: 9px 12px;
+    max-width: 62vw;
   }
   .radio p {
-    font-size: 9px;
+    font-size: 13px;
+    line-height: 1.35;
   }
   .toasts {
     top: 25%;
@@ -2801,9 +2815,6 @@ body.is-standalone .screen--menu {
 }
 
 @media (max-height: 540px) and (orientation: landscape) {
-  .radio {
-    display: none;
-  }
   .toasts {
     top: auto;
     bottom: 100px;

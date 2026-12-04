@@ -691,26 +691,26 @@ export class App {
         case 'collision': {
           this.audio.play('crash', { volume: 0.9, pan: 0.1 });
           this.scene.effects.burst(px, py - 10, '#f5c451', 16);
-          this.scene.effects.text(px, py - 80, '−10', '#ff7055', 20);
+          this.scene.effects.text(px, py - 80, '−10', '#ff7055', 30);
           this.showToast('Авария! Состояние −10', 'bad');
           break;
         }
         case 'pothole': {
           this.audio.play('thud', { volume: 0.7 });
-          this.scene.effects.text(px, py + 20, '−4', '#ff7055', 16);
+          this.scene.effects.text(px, py + 20, '−4', '#ff7055', 24);
           this.showToast('Яма. Подвеска −4', 'bad');
           break;
         }
         case 'cones': {
           this.audio.play('crash', { volume: 0.7 });
-          this.scene.effects.text(px, py + 10, '−8', '#ff7055', 18);
+          this.scene.effects.text(px, py + 10, '−8', '#ff7055', 27);
           this.showToast('Перекрытие. Объезжай заранее', 'bad');
           this.buzz([12, 40, 12]);
           break;
         }
         case 'ice': {
           this.audio.play('skid', { volume: 0.6 });
-          this.scene.effects.text(px, py - 60, 'ГОЛОЛЁД', '#b8e4ef', 16);
+          this.scene.effects.text(px, py - 60, 'ГОЛОЛЁД', '#b8e4ef', 24);
           this.showToast('Гололёд! Держи руль', 'bad');
           break;
         }
@@ -719,10 +719,10 @@ export class App {
           window.setTimeout(() => this.audio.play('coin', { volume: 0.42, pan: 0.25 }), 420);
           this.buzz(ev.perfect ? [10, 40, 18] : 12);
           if (ev.dropped > 0) {
-            this.scene.effects.text(px, py - 116, `−${ev.dropped}`, '#7fd6a8', 17);
+            this.scene.effects.text(px, py - 116, `−${ev.dropped}`, '#7fd6a8', 26);
           }
           if (ev.boarded > 0) {
-            this.scene.effects.text(px, py - 100, `+${ev.boarded}`, '#f5c451', 22);
+            this.scene.effects.text(px, py - 100, `+${ev.boarded}`, '#f5c451', 33);
           }
           this.announceBoard(ev);
           break;
@@ -744,7 +744,7 @@ export class App {
         }
         case 'requestDone': {
           this.audio.play('coin', { volume: 0.5, pan: 0.2 });
-          this.scene.effects.text(px, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 18);
+          this.scene.effects.text(px, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 27);
           this.showToast(`${ev.request.passengerName}: спасибо, с меня пирожок`, 'good');
           this.buzz([8, 30, 8]);
           break;
@@ -755,12 +755,12 @@ export class App {
           break;
         }
         case 'tip': {
-          this.scene.effects.text(px + 40, py - 130, `+${ev.amount} ₽`, '#7fd6a8', 16);
+          this.scene.effects.text(px + 40, py - 130, `+${ev.amount} ₽`, '#7fd6a8', 24);
           break;
         }
         case 'miss': {
           this.audio.play('bell', { volume: 0.35, rate: 0.72 });
-          this.scene.effects.text(px, py - 70, 'ПРОПУСК', '#ff7055', 16);
+          this.scene.effects.text(px, py - 70, 'ПРОПУСК', '#ff7055', 24);
           this.showToast('Остановка пропущена', 'bad');
           break;
         }
@@ -778,7 +778,7 @@ export class App {
           this.audio.setMode('result');
           this.showToast('Конечная. Все дома.', 'good');
           this.showLocation('ЛЕВЫЙ БЕРЕГ', 'конечная · автопарк №7', 5);
-          this.scene.effects.text(px, py - 160, 'КОНЕЧНАЯ', '#f5c451', 30);
+          this.scene.effects.text(px, py - 160, 'КОНЕЧНАЯ', '#f5c451', 42);
           break;
         }
         case 'fail': {
@@ -869,10 +869,15 @@ export class App {
     }
   }
 
+  private setTutorialVisible(visible: boolean): void {
+    this.tutorialEl.classList.toggle('is-on', visible);
+    document.body.classList.toggle('is-tutorial', visible);
+  }
+
   private updateTutorial(): void {
     const s = this.model.state;
     if (s.tutorialDone || s.phase === 'arrived' || s.phase === 'failed') {
-      this.tutorialEl.classList.remove('is-on');
+      this.setTutorialVisible(false);
       this.tutorialEl.innerHTML = '';
       this.lastTutorialKey = 'off';
       return;
@@ -881,7 +886,7 @@ export class App {
     if (s.tutorial === 1 && s.runTime > 14) s.tutorial = 2;
     if (s.tutorial >= 4) {
       s.tutorialDone = true;
-      this.tutorialEl.classList.remove('is-on');
+      this.setTutorialVisible(false);
       this.tutorialEl.innerHTML = '';
       this.lastTutorialKey = 'off';
       return;
@@ -897,12 +902,12 @@ export class App {
     const visible = step === 3 ? true : step === 2 ? past < 9500 && past > -900 : true;
     const key = visible ? `t${step}` : 'off';
     if (key === this.lastTutorialKey) {
-      this.tutorialEl.classList.toggle('is-on', visible);
+      this.setTutorialVisible(visible);
       return;
     }
     this.lastTutorialKey = key;
     if (!visible) {
-      this.tutorialEl.classList.remove('is-on');
+      this.setTutorialVisible(false);
       return;
     }
     const data =
@@ -919,11 +924,11 @@ export class App {
         <div class="tutorial__copy"><strong>${data.t}</strong><p>${data.p}</p></div>
         <button class="tutorial__skip" type="button">Пропустить</button>
       </div>`;
-    this.tutorialEl.classList.add('is-on');
+    this.setTutorialVisible(true);
     this.tutorialEl.querySelector('.tutorial__skip')?.addEventListener('click', () => {
       this.model.state.tutorialDone = true;
       this.model.state.tutorial = 4;
-      this.tutorialEl.classList.remove('is-on');
+      this.setTutorialVisible(false);
     });
   }
 

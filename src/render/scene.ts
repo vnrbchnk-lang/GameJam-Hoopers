@@ -21,6 +21,7 @@ import {
   drawSnowBank,
   laneCenter,
   setRoadLayout,
+  LANE_H,
   ROAD_TOP,
   ROAD_BOTTOM,
   SIDEWALK_TOP,
@@ -212,6 +213,8 @@ export class Scene {
     for (const car of state.traffic) {
       const x = playerX + (car.z - state.z) * S;
       if (x < -600 * S || x > w + 600 * S) continue;
+      // Машина должна целиком помещаться в свою полосу: колёса — не ниже её края.
+      const carScale = Math.min(S, (LANE_H * 0.96) / (car.height * 1.15));
       renderables.push({
         lane: car.laneT < 1 ? car.laneFrom + (car.laneTo - car.laneFrom) * car.laneT : car.lane,
         draw: () =>
@@ -224,13 +227,14 @@ export class Scene {
             ),
             time: this.time,
             pal,
-            scale: S,
+            scale: carScale,
           }),
       });
     }
     const laneVel = dt > 0 ? (state.laneFloat - this.prevLaneFloat) / dt : 0;
     this.prevLaneFloat = state.laneFloat;
     const lean = clamp(laneVel * 0.09, -1, 1);
+    const vanScale = Math.min(S, (LANE_H * 0.98) / 112);
     renderables.push({
       lane: state.laneFloat + 0.01,
       draw: () =>
@@ -245,7 +249,7 @@ export class Scene {
           slip: state.slip,
           lean,
           pal,
-          scale: S,
+          scale: vanScale,
         }),
     });
     renderables.sort((a, b) => a.lane - b.lane);
@@ -552,21 +556,21 @@ export class Scene {
     ctx.fillStyle = '#121820';
     ctx.fillRect(x - w * 0.28, top + h * 0.7, w * 0.56, h * 0.16);
     ctx.fillStyle = '#f5c451';
-    ctx.font = `900 ${Math.max(6, h * 0.09)}px Unbounded, sans-serif`;
+    ctx.font = `900 ${Math.max(7, h * 0.12)}px Unbounded, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('ЛАРЁК', x, top + h * 0.78);
     if (request.status === 'announced') {
       ctx.fillStyle = 'rgba(245,196,81,0.92)';
-      ctx.font = `800 ${Math.max(6, h * 0.08)}px Onest, sans-serif`;
+      ctx.font = `800 ${Math.max(7, h * 0.1)}px Onest, sans-serif`;
       ctx.fillText('ОСТАНОВИСЬ', x, top - h * 0.12);
     } else if (request.status === 'done') {
       ctx.fillStyle = '#7fd6a8';
-      ctx.font = `900 ${Math.max(6, h * 0.11)}px Onest, sans-serif`;
+      ctx.font = `900 ${Math.max(7, h * 0.13)}px Onest, sans-serif`;
       ctx.fillText('СПАСИБО', x, top - h * 0.12);
     } else {
       ctx.fillStyle = 'rgba(227,84,60,0.9)';
-      ctx.font = `900 ${Math.max(6, h * 0.09)}px Onest, sans-serif`;
+      ctx.font = `900 ${Math.max(7, h * 0.11)}px Onest, sans-serif`;
       ctx.fillText('ПРОЕХАЛИ', x, top - h * 0.12);
     }
     ctx.restore();

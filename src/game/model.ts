@@ -17,7 +17,6 @@ const ACCEL = 17;
 const BRAKE = 54;
 const VAN_LEN = 230;
 const STOP_ZONE = 1200;
-const BOARD_ZONE = 520;
 const BOARD_SPEED = 30;
 /** Ларёк между «Площадью» и мостом: просьба пассажира и остановка по требованию. */
 const KIOSK_Z = 63_000;
@@ -251,7 +250,7 @@ export class GameModel {
       if (Math.abs(dz) <= STOP_ZONE) {
         const nearLane = s.laneFloat > 1.55;
         const slow = s.speed <= BOARD_SPEED;
-        if (nearLane && slow && dz >= -100 && dz <= BOARD_ZONE) {
+        if (nearLane && slow) {
           this.beginBoarding(i);
           return;
         }
@@ -259,8 +258,6 @@ export class GameModel {
           s.hinted[i] = true;
           if (!nearLane) {
             s.events.push({ type: 'hint', text: 'Остановка: прижмись к тротуару — нижняя полоса' });
-          } else if (!slow) {
-            s.events.push({ type: 'hint', text: 'Остановка: слишком быстро. Тормози заранее' });
           }
         }
       }
@@ -342,7 +339,7 @@ export class GameModel {
     const stop = this.route.stops[index];
     const perfect = s.speed <= 8 && s.laneFloat > 1.85;
     s.phase = 'boarding';
-    const approach = clamp((stop.at - s.z) / 900, 0.3, 0.7);
+    const approach = clamp((stop.at - s.z) / 1500, 0.35, 0.9);
     s.boarding = {
       stopIndex: index,
       t: 0,

@@ -143,12 +143,12 @@ export function drawStopBack(a: StopArgs): void {
   ctx.fillStyle = '#f5c451';
   ctx.fillRect(-104, -22, 208, 38);
   ctx.fillStyle = '#121820';
-  ctx.font = '900 14px Unbounded, sans-serif';
+  ctx.font = '900 16px Unbounded, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(stop.short, 0, 0);
   ctx.fillStyle = 'rgba(18,24,32,0.65)';
-  ctx.font = '700 7px Onest, sans-serif';
+  ctx.font = '700 9px Onest, sans-serif';
   ctx.fillText('ОСТАНОВКА · 347', 0, 12);
   ctx.restore();
 
@@ -224,7 +224,7 @@ function drawBay(
     ctx.fillStyle = boarding ? 'rgba(245,196,81,0.09)' : 'rgba(245,196,81,0.035)';
     ctx.fillRect(x - 698 * scale, y - 24 * scale, 1396 * scale, 50 * scale);
     ctx.fillStyle = 'rgba(245,196,81,0.6)';
-    ctx.font = `900 ${Math.max(6, 10 * scale)}px Onest, sans-serif`;
+    ctx.font = `900 ${Math.max(7, 12 * scale)}px Onest, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('ОСТАНОВКА', x, y + 4 * scale);

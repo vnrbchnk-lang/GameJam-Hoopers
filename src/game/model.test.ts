@@ -110,10 +110,24 @@ describe('game model', () => {
     expect(m.state.laneTarget).toBe(0);
   });
 
+  it('starts boarding even if the player stopped early in the stop zone', () => {
+    const m = model();
+    const stop = ROUTE.stops[0];
+    m.state.z = stop.at - 1100;
+    m.state.speed = 0;
+    m.state.lane = 2;
+    m.state.laneFloat = 2;
+    m.state.laneTarget = 2;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.phase).toBe('boarding');
+    step(m, 1.8, 0, false);
+    expect(m.state.served[0]).toBe(true);
+  });
+
   it('rolls up to the stop instead of teleporting', () => {
     const m = model();
     const stop = ROUTE.stops[0];
-    m.state.z = stop.at - 450;
+    m.state.z = stop.at - 900;
     m.state.speed = 20;
     m.state.lane = 2;
     m.state.laneFloat = 2;
