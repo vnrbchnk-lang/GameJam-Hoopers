@@ -5,7 +5,6 @@ import { ROUTE, districtAt } from './game/route';
 import { passengerKindLabel } from './game/passengers';
 import type { GameEvent, GameState, Passenger } from './game/types';
 import { Scene } from './render/scene';
-import { laneCenter } from './render/road';
 import {
   clamp,
   formatClock,
@@ -21,6 +20,12 @@ function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Не найден элемент #${id}`);
   return node as T;
+}
+
+function svgEl<T extends SVGElement>(id: string): T {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`Не найден SVG-элемент #${id}`);
+  return node as unknown as T;
 }
 
 interface InstallPromptEvent extends Event {
@@ -46,8 +51,6 @@ export class App {
   private locationTimer = 0;
   private radioTimer = 0;
   private salonTutorialTimer = 0;
-  private rotateDismissed = false;
-  private orientationBlocked = false;
   private toastTimeouts = new Set<number>();
   private lastFrame = performance.now();
   private runSeed = 0;
@@ -64,7 +67,8 @@ export class App {
     time: HTMLElement;
     timerFill: HTMLElement;
     timerLabel: HTMLElement;
-    speed: HTMLElement;
+    speedoValue: HTMLElement;
+    speedoFill: SVGCircleElement;
     seats: HTMLElement;
     condition: HTMLElement;
     money: HTMLElement;
@@ -82,7 +86,6 @@ export class App {
   private locationEl: HTMLElement;
   private locationKicker: HTMLElement;
   private locationSub: HTMLElement;
-  private rotateEl: HTMLElement;
   private pauseModal: HTMLElement;
   private resultEls: Record<string, HTMLElement> = {};
 
@@ -111,7 +114,8 @@ export class App {
       time: el('hud-time'),
       timerFill: el('hud-timer-fill'),
       timerLabel: el('hud-timer-label'),
-      speed: el('hud-speed'),
+      speedoValue: el('speedo-value'),
+      speedoFill: svgEl<SVGCircleElement>('speedo-fill'),
       seats: el('hud-seats'),
       condition: el('hud-condition'),
       money: el('hud-money'),
@@ -129,7 +133,6 @@ export class App {
     this.locationEl = el('location');
     this.locationKicker = el('location-kicker');
     this.locationSub = el('location-sub');
-    this.rotateEl = el('rotate');
     this.pauseModal = el('pause');
     this.resultEls = {
       kicker: el('result-kicker'),
@@ -153,14 +156,6 @@ export class App {
     this.updateSaveUi();
     this.refreshInstallUi();
     this.syncFullscreenUi();
-    const rotateFull = document.getElementById('btn-rotate-full');
-    const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
-    const iphone = /iPhone|iPod/.test(navigator.userAgent);
-    if (iphone || (!root.requestFullscreen && !root.webkitRequestFullscreen)) {
-      if (rotateFull) rotateFull.hidden = true;
-      const fsBtn = document.getElementById('btn-fullscreen');
-      if (fsBtn) fsBtn.hidden = true;
-    }
     this.buildDots();
     this.loop();
   }
@@ -199,7 +194,6 @@ export class App {
     this.audio.setMode('menu');
     this.updateSaveUi();
     this.updateDailyLabel();
-    this.checkOrientation();
     // Разблокируем звук при первом осознанном действии.
     const unlock = (): void => {
       void this.audio.unlock();
@@ -234,13 +228,6 @@ export class App {
     el('btn-again').addEventListener('click', () => void this.startRun(this.dailyRun ? 'daily' : 'normal'));
     el('btn-result-menu').addEventListener('click', () => this.goMenu());
     el('btn-share').addEventListener('click', () => void this.share());
-    el('btn-rotate-anyway').addEventListener('click', () => {
-      this.rotateDismissed = true;
-      this.orientationBlocked = false;
-      this.rotateEl.classList.remove('is-on');
-      void this.audio.resume();
-    });
-    el('btn-rotate-full').addEventListener('click', () => void this.enterImmersive(true));
     el('btn-fullscreen').addEventListener('click', () => void this.toggleFullscreen());
     el('btn-install').addEventListener('click', () => void this.promptInstall());
     el('btn-install-settings').addEventListener('click', () => void this.promptInstall());
@@ -261,7 +248,6 @@ export class App {
       this.showToast('Приложение на телефоне', 'good');
     });
     window.addEventListener('fullscreenchange', () => this.syncFullscreenUi());
-    window.addEventListener('orientationchange', () => window.setTimeout(() => this.checkOrientation(), 180));
     window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', (e) => {
       this.standalone = e.matches;
       document.body.classList.toggle('is-standalone', this.standalone);
@@ -292,11 +278,11 @@ export class App {
     });
 
     // Экранные кнопки.
-    const up = el('btn-up');
-    const down = el('btn-down');
+    const left = el('btn-left');
+    const right = el('btn-right');
     const brake = el('btn-brake');
-    this.bindHold(up, () => this.input.lane(-1), null);
-    this.bindHold(down, () => this.input.lane(1), null);
+    this.bindHold(left, () => this.input.lane(-1), null);
+    this.bindHold(right, () => this.input.lane(1), null);
     this.bindHold(
       brake,
       () => this.input.setBrakePointer(true),
@@ -334,7 +320,6 @@ export class App {
     window.addEventListener('visibilitychange', () => {
       if (document.hidden && this.screen === 'game' && !this.paused) this.togglePause(true);
     });
-    window.addEventListener('resize', () => this.checkOrientation());
   }
 
   private bindHold(
@@ -396,16 +381,7 @@ export class App {
     } catch {
       /* iOS Safari и некоторые WebView не дают fullscreen — не критично */
     }
-    try {
-      const orientation = screen.orientation as ScreenOrientation & {
-        lock?: (value: string) => Promise<void>;
-      };
-      await orientation?.lock?.('landscape');
-    } catch {
-      /* ориентация остаётся свободной */
-    }
     this.syncFullscreenUi();
-    window.setTimeout(() => this.checkOrientation(), 220);
   }
 
   private async toggleFullscreen(): Promise<void> {
@@ -566,8 +542,11 @@ export class App {
     for (const [key, node] of Object.entries(this.screens)) {
       node.classList.toggle('is-active', key === name);
     }
-    if (name === 'game') this.checkOrientation();
-    else this.rotateEl.classList.remove('is-on');
+    if (name === 'game') {
+      const app = document.getElementById('app');
+      if (app) app.scrollTop = 0;
+      window.scrollTo(0, 0);
+    }
     if (name === 'menu') this.updateSaveUi();
   }
 
@@ -669,9 +648,9 @@ export class App {
     const now = performance.now();
     const dt = clamp((now - this.lastFrame) / 1000, 0, 0.05);
     this.lastFrame = now;
+    const state = this.model.state;
     if (this.screen === 'game') {
-      const state = this.model.state;
-      if (!this.paused && !this.uiPaused && !this.orientationBlocked) {
+      if (!this.paused && !this.uiPaused) {
         const events = this.model.update(dt, {
           lane: this.input.consumeLane(),
           brake: this.input.brake,
@@ -691,9 +670,9 @@ export class App {
           }
         }
       }
-      this.scene.renderGame(state, this.paused || this.orientationBlocked ? 0 : dt);
+      this.scene.renderGame(state, this.paused ? 0 : dt);
     } else {
-      this.scene.renderMenu(dt * (this.screen === 'result' ? 0.55 : 1));
+      this.scene.renderMenu(dt * (this.screen === 'result' ? 0.55 : 1), state);
     }
   };
 
@@ -704,26 +683,34 @@ export class App {
 
   private handleEvents(events: GameEvent[]): void {
     const state = this.model.state;
-    const px = this.scene.playerX(state);
-    const py = laneCenter(state.laneFloat);
+    const point = this.scene.playerPoint(state);
+    const px = point.x;
+    const py = point.y;
     for (const ev of events) {
       switch (ev.type) {
         case 'collision': {
           this.audio.play('crash', { volume: 0.9, pan: 0.1 });
-          this.scene.effects.burst(px + 90, py - 10, '#f5c451', 16);
-          this.scene.effects.text(px + 40, py - 80, '−10', '#ff7055', 20);
+          this.scene.effects.burst(px, py - 10, '#f5c451', 16);
+          this.scene.effects.text(px, py - 80, '−10', '#ff7055', 20);
           this.showToast('Авария! Состояние −10', 'bad');
           break;
         }
         case 'pothole': {
           this.audio.play('thud', { volume: 0.7 });
-          this.scene.effects.text(px + 30, py + 20, '−4', '#ff7055', 16);
+          this.scene.effects.text(px, py + 20, '−4', '#ff7055', 16);
           this.showToast('Яма. Подвеска −4', 'bad');
+          break;
+        }
+        case 'cones': {
+          this.audio.play('crash', { volume: 0.7 });
+          this.scene.effects.text(px, py + 10, '−8', '#ff7055', 18);
+          this.showToast('Перекрытие. Объезжай заранее', 'bad');
+          this.buzz([12, 40, 12]);
           break;
         }
         case 'ice': {
           this.audio.play('skid', { volume: 0.6 });
-          this.scene.effects.text(px + 60, py - 60, 'ГОЛОЛЁД', '#b8e4ef', 16);
+          this.scene.effects.text(px, py - 60, 'ГОЛОЛЁД', '#b8e4ef', 16);
           this.showToast('Гололёд! Держи руль', 'bad');
           break;
         }
@@ -732,10 +719,10 @@ export class App {
           window.setTimeout(() => this.audio.play('coin', { volume: 0.42, pan: 0.25 }), 420);
           this.buzz(ev.perfect ? [10, 40, 18] : 12);
           if (ev.dropped > 0) {
-            this.scene.effects.text(px + 40, py - 116, `−${ev.dropped}`, '#7fd6a8', 17);
+            this.scene.effects.text(px, py - 116, `−${ev.dropped}`, '#7fd6a8', 17);
           }
           if (ev.boarded > 0) {
-            this.scene.effects.text(px + 10, py - 100, `+${ev.boarded}`, '#f5c451', 22);
+            this.scene.effects.text(px, py - 100, `+${ev.boarded}`, '#f5c451', 22);
           }
           this.announceBoard(ev);
           break;
@@ -757,7 +744,7 @@ export class App {
         }
         case 'requestDone': {
           this.audio.play('coin', { volume: 0.5, pan: 0.2 });
-          this.scene.effects.text(px + 40, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 18);
+          this.scene.effects.text(px, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 18);
           this.showToast(`${ev.request.passengerName}: спасибо, с меня пирожок`, 'good');
           this.buzz([8, 30, 8]);
           break;
@@ -768,12 +755,12 @@ export class App {
           break;
         }
         case 'tip': {
-          this.scene.effects.text(px + 110, py - 130, `+${ev.amount} ₽`, '#7fd6a8', 16);
+          this.scene.effects.text(px + 40, py - 130, `+${ev.amount} ₽`, '#7fd6a8', 16);
           break;
         }
         case 'miss': {
           this.audio.play('bell', { volume: 0.35, rate: 0.72 });
-          this.scene.effects.text(px + 170, py - 70, 'ПРОПУСК', '#ff7055', 16);
+          this.scene.effects.text(px, py - 70, 'ПРОПУСК', '#ff7055', 16);
           this.showToast('Остановка пропущена', 'bad');
           break;
         }
@@ -842,8 +829,10 @@ export class App {
     this.hud.exit.classList.toggle('is-on', exits > 0);
     this.hud.time.textContent = formatClock(s.clock);
     this.hud.timerLabel.textContent = formatTime(s.timeLeft);
-    this.hud.speed.textContent = `${Math.round(s.speed)} км/ч`;
-    this.hud.speed.style.color = s.speed <= 30 ? 'var(--teal)' : 'rgba(246,239,223,0.55)';
+    const kmh = Math.round(s.speed);
+    this.hud.speedoValue.textContent = String(kmh);
+    this.hud.speedoValue.style.color = s.speed <= 30 ? 'var(--teal)' : 'var(--paper)';
+    this.hud.speedoFill.style.strokeDasharray = `${clamp(kmh / 90, 0, 1) * 75} 100`;
     this.hud.timerFill.style.width = `${clamp((s.timeLeft / ROUTE.duration) * 100, 0, 100)}%`;
     this.hud.timerFill.style.background = s.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.hud.seats.textContent = `${s.onboard}/${ROUTE.capacity}`;
@@ -918,11 +907,11 @@ export class App {
     }
     const data =
       step === 0
-        ? { n: 1, t: 'Держи полосу', p: '↑ ↓ (или W S) — перестроиться. Держись подальше от ям и тихоходов.' }
+        ? { n: 1, t: 'Держи полосу', p: '← → (или A D) — перестроиться. Вправо — к остановке, влево — от тихоходов.' }
         : step === 1
           ? { n: 2, t: 'Тормози заранее', p: 'Space — тормоз. Перед остановкой сбрось скорость ниже 30.' }
           : step === 2
-            ? { n: 3, t: 'Первый пассажир', p: 'Прижмись к тротуару (↓) и остановись в жёлтом кармане.' }
+            ? { n: 3, t: 'Первый пассажир', p: 'Прижмись вправо (→) и остановись в жёлтом кармане у тротуара.' }
             : { n: 4, t: 'Кто едет?', p: 'Нажми «салон» в HUD: имена, адреса и кто выходит на следующей.' };
     this.tutorialEl.innerHTML = `
       <div class="tutorial__card">
@@ -1153,22 +1142,13 @@ export class App {
   private resumeFromUi(): void {
     if (!this.uiPaused) return;
     this.uiPaused = false;
-    if (this.screen === 'game' && !this.paused && !this.orientationBlocked) {
+    if (this.screen === 'game' && !this.paused) {
       this.input.setEnabled(true);
     }
   }
 
   private anyModalOpen(): boolean {
     return Boolean(document.querySelector('.modal.is-open'));
-  }
-
-  private checkOrientation(): void {
-    const blocked = this.screen === 'game' && this.scene.view.isPortrait() && !this.rotateDismissed;
-    this.orientationBlocked = blocked;
-    this.rotateEl.classList.toggle('is-on', blocked);
-    this.rotateEl.setAttribute('aria-hidden', String(!blocked));
-    if (blocked) void this.audio.pause();
-    else if (this.screen === 'game' && !this.paused) void this.audio.resume();
   }
 
   // Для тестов и скриншотов: не влияет на обычную игру.

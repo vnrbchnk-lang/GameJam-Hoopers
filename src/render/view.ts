@@ -1,5 +1,10 @@
 import { clamp } from '../utils/math';
 
+/**
+ * Полноэкранный Canvas в CSS-пикселях.
+ * Мир рисуется сразу в экранных координатах: это нужно для перспективы
+ * «из-за маршрутки», где дорога сходится к горизонту.
+ */
 export class CanvasView {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
@@ -25,22 +30,16 @@ export class CanvasView {
   resize = (): void => {
     const cssW = window.innerWidth;
     const cssH = window.innerHeight;
-    const dpr = clamp(window.devicePixelRatio || 1, 1, 1.25);
-    const aspect = cssW / Math.max(1, cssH);
-    const h = 900;
-    // На широких экранах показываем больше города, на узких — фиксированные 16:9.
-    const w = aspect >= 1.25 ? clamp(900 * aspect, 1200, 2300) : 1600;
-    const scale = aspect >= 0.85 ? Math.min(cssW / w, cssH / h) : Math.min(cssW / 1600, cssH / 900);
-    const rw = aspect >= 0.85 ? w : 1600;
-    const rh = h;
+    // На телефонах 1.5 хватает для чёткости; на слабых экранах можно опустить.
+    const dpr = clamp(window.devicePixelRatio || 1, 1, 1.5);
     this.cssW = cssW;
     this.cssH = cssH;
-    this.w = rw;
-    this.h = rh;
-    this.scale = scale;
+    this.w = cssW;
+    this.h = cssH;
+    this.scale = 1;
     this.dpr = dpr;
-    this.offsetX = (cssW - rw * scale) / 2;
-    this.offsetY = (cssH - rh * scale) / 2;
+    this.offsetX = 0;
+    this.offsetY = 0;
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
     this.canvas.style.width = `${cssW}px`;
@@ -54,14 +53,6 @@ export class CanvasView {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.fillStyle = '#080e16';
     ctx.fillRect(0, 0, this.cssW, this.cssH);
-    ctx.setTransform(
-      this.dpr * this.scale,
-      0,
-      0,
-      this.dpr * this.scale,
-      this.dpr * this.offsetX,
-      this.dpr * this.offsetY,
-    );
   }
 
   isPortrait(): boolean {

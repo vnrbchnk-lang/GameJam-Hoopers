@@ -265,6 +265,20 @@ describe('game model', () => {
     expect(m.state.events.some((e) => e.type === 'pothole')).toBe(true);
   });
 
+  it('damages the van on roadworks cones', () => {
+    const m = model();
+    m.state.z = 88_500;
+    m.state.speed = 50;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    m.state.hazards = [
+      { id: 1, kind: 'cones', lane: 1, z: m.state.z + 10, len: 800, hit: false, seed: 347 },
+    ];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.condition).toBe(92);
+    expect(m.state.events.some((e) => e.type === 'cones')).toBe(true);
+  });
+
   it('fails when the van is wrecked', () => {
     const m = model();
     m.state.condition = 4;

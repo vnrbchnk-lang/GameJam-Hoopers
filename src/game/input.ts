@@ -32,8 +32,8 @@ export class Input {
       this.onPause?.();
       return;
     }
-    if (k === 'arrowup' || k === 'w' || k === 'a') this.pushLane(-1);
-    if (k === 'arrowdown' || k === 's' || k === 'd') this.pushLane(1);
+    if (k === 'arrowup' || k === 'arrowleft' || k === 'w' || k === 'a') this.pushLane(-1);
+    if (k === 'arrowdown' || k === 'arrowright' || k === 's' || k === 'd') this.pushLane(1);
     if (k === ' ' || k === 'shift') this.brake = true;
     this.onAnyAction?.();
   };

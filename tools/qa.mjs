@@ -21,7 +21,7 @@ if (!fs.existsSync(manifestPath)) {
   process.exit(1);
 }
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-if (manifest.orientation !== 'landscape' || !Array.isArray(manifest.icons) || manifest.icons.length < 2) {
+if (manifest.orientation !== 'any' || !Array.isArray(manifest.icons) || manifest.icons.length < 2) {
   console.error('Манифест PWA неполный');
   process.exit(1);
 }
@@ -171,6 +171,7 @@ async function run(name, browserType, viewport, options = {}) {
 
 await run('Chromium desktop 1600×900', chromium, { width: 1600, height: 900 });
 await run('Chromium mobile landscape 844×390', chromium, { width: 844, height: 390 }, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await run('Chromium mobile portrait 390×844', chromium, { width: 390, height: 844 }, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 try {
   await run('WebKit desktop 1440×810', webkit, { width: 1440, height: 810 });
 } catch (e) {

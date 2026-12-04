@@ -50,32 +50,32 @@ await cover.close();
 await page.click('#btn-start');
 await page.waitForTimeout(900);
 
-// Центр: маршрутка у «Драмтеатра», пассажиры и трафик.
+// Центр: маршрутка едет по Любинскому, впереди трафик и огни.
 await page.evaluate(() => {
   const app = window.__OMSK__;
   const s = app.model.state;
   const now = performance.now();
-  s.z = 17_650;
-  s.speed = 10;
-  s.lane = 2;
-  s.laneFloat = 2;
-  s.laneTarget = 2;
+  s.z = 30_000;
+  s.speed = 62;
+  s.phase = 'driving';
+  s.boarding = null;
+  s.lane = 1;
+  s.laneFloat = 1;
+  s.laneTarget = 1;
   s.tutorialDone = true;
-  s.tutorial = 3;
-  s.served = [false, false, false, false, false, false];
+  s.tutorial = 4;
+  s.served = [true, false, false, false, false, false];
   s.missed = [false, false, false, false, false, false];
-  s.nextStop = 0;
-  s.onboardList = s.queues.flat().filter((p) => p.from <= 1).slice(0, 6);
-  s.onboard = s.onboardList.length;
+  s.nextStop = 1;
   s.traffic = [
     {
-      id: 9001, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 720,
+      id: 9001, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 900,
       speed: 48, kind: 'hatch', color: 0, len: 165, height: 76, hit: false,
       blink: 0, laneChangeIn: 9, wobble: 0,
     },
     {
-      id: 9002, lane: 1, laneFrom: 1, laneTo: 1, laneT: 1, z: s.z + 980,
-      speed: 52, kind: 'car', color: 1, len: 190, height: 82, hit: false,
+      id: 9002, lane: 2, laneFrom: 2, laneTo: 2, laneT: 1, z: s.z + 1600,
+      speed: 50, kind: 'gazelle', color: 2, len: 250, height: 100, hit: false,
       blink: 0, laneChangeIn: 9, wobble: 2,
     },
   ];
@@ -94,7 +94,7 @@ await page.screenshot({ path: path.join(out, '02-lubinsky.png') });
 await page.evaluate(() => {
   const app = window.__OMSK__;
   const s = app.model.state;
-  s.z = 73_000;
+  s.z = 75_500;
   s.speed = 58;
   s.phase = 'driving';
   s.boarding = null;
@@ -151,9 +151,9 @@ await page.evaluate(() => {
 await page.waitForTimeout(850);
 await page.screenshot({ path: path.join(out, '04-result.png') });
 
-// Телефон: landscape 844×390, живые кнопки, зеркало салона.
+// Телефон: portrait 390×844 — основной мобильный режим.
 const mobile = await browser.newContext({
-  viewport: { width: 844, height: 390 },
+  viewport: { width: 390, height: 844 },
   isMobile: true,
   hasTouch: true,
   deviceScaleFactor: 2,
@@ -177,17 +177,26 @@ await mp.click('#btn-start');
 await mp.waitForTimeout(500);
 await mp.evaluate(() => {
   const s = window.__OMSK__.model.state;
-  s.z = 37_300;
-  s.speed = 10;
-  s.lane = 2;
-  s.laneFloat = 2;
-  s.laneTarget = 2;
+  s.z = 30_000;
+  s.speed = 55;
+  s.phase = 'driving';
+  s.boarding = null;
+  s.lane = 1;
+  s.laneFloat = 1;
+  s.laneTarget = 1;
   s.served = [true, false, false, false, false, false];
   s.nextStop = 1;
   s.tutorialDone = true;
-  s.tutorial = 3;
+  s.tutorial = 4;
   s.onboardList = s.queues.flat().filter((p) => p.from === 0).slice(0, 4);
   s.onboard = s.onboardList.length;
+  s.traffic = [
+    {
+      id: 9005, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 1100,
+      speed: 46, kind: 'car', color: 1, len: 190, height: 82, hit: false,
+      blink: 0, laneChangeIn: 9, wobble: 0,
+    },
+  ];
   document.getElementById('toasts')?.replaceChildren();
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '0';

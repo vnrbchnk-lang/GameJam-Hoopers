@@ -41,6 +41,7 @@ export class GameModel {
   private nextHazardAt = 0;
   private plowSpawned = false;
   private busSpawned = false;
+  private roadworksSpawned = false;
 
   constructor(route: RouteDef = ROUTE, seed = Date.now() >>> 0) {
     this.route = route;
@@ -56,6 +57,7 @@ export class GameModel {
     this.nextHazardAt = 0;
     this.plowSpawned = false;
     this.busSpawned = false;
+    this.roadworksSpawned = false;
     this.state = this.createState(seed);
   }
 
@@ -534,17 +536,27 @@ export class GameModel {
       len = 370;
       height = 140;
       speed = 22;
-    } else if (district === 'left' && kindRoll > 0.72) {
+    } else if (district === 'left' && kindRoll > 0.78) {
       kind = 'truck';
       len = 310;
       height = 120;
       speed = 33 + this.rng() * 8;
-    } else if (kindRoll > 0.55) {
+    } else if (district === 'left' && kindRoll > 0.67) {
+      kind = 'paz';
+      len = 300;
+      height = 120;
+      speed = 36 + this.rng() * 6;
+    } else if (kindRoll > 0.7) {
+      kind = 'gazelle';
+      len = 250;
+      height = 100;
+      speed = 42 + this.rng() * 8;
+    } else if (kindRoll > 0.54) {
       kind = 'hatch';
       len = 165;
       height = 76;
       speed = 44 + this.rng() * 12;
-    } else if (district === 'left' && kindRoll < 0.14) {
+    } else if (district === 'left' && kindRoll < 0.1) {
       kind = 'bus';
       len = 360;
       height = 132;
@@ -604,10 +616,33 @@ export class GameModel {
         this.nextHazardAt = s.z + 1900 + this.rng() * 1300;
       }
     }
+    if (s.z > 84_000 && s.z < 90_000 && !this.roadworksSpawned) {
+      this.roadworksSpawned = true;
+      s.hazards.push({
+        id: this.nextHazardId++,
+        kind: 'cones',
+        lane: 0,
+        z: 88_500,
+        len: 800,
+        hit: false,
+        seed: 347,
+      });
+    }
     for (const h of s.hazards) {
       if (h.hit) continue;
       const laneDiff = Math.abs(h.lane - s.laneFloat);
-      if (h.kind === 'pothole') {
+      if (h.kind === 'cones') {
+        if (laneDiff < 0.5 && Math.abs(h.z - s.z) < h.len / 2 + 60) {
+          h.hit = true;
+          s.condition = Math.max(0, s.condition - 8);
+          s.speed *= 0.72;
+          s.shake = Math.max(s.shake, 0.8);
+          s.combo = 1;
+          s.cleanTime = 0;
+          s.events.push({ type: 'cones', hazard: h });
+          if (s.condition <= 0) this.fail('Маршрутка не пережила этот вечер');
+        }
+      } else if (h.kind === 'pothole') {
         if (laneDiff < 0.36 && Math.abs(h.z - s.z) < 65 && s.speed > 10) {
           h.hit = true;
           s.condition = Math.max(0, s.condition - 4);
@@ -667,7 +702,14 @@ export class GameModel {
       const overlap = (car.len + VAN_LEN) * 0.38;
       if (Math.abs(car.z - s.z) >= overlap) continue;
       car.hit = true;
-      const damage = car.kind === 'snowplow' ? 18 : car.kind === 'truck' ? 14 : 10;
+      const damage =
+        car.kind === 'snowplow'
+          ? 18
+          : car.kind === 'truck' || car.kind === 'bus' || car.kind === 'paz'
+            ? 14
+            : car.kind === 'gazelle'
+              ? 12
+              : 10;
       s.condition = Math.max(0, s.condition - damage);
       s.speed = Math.min(s.speed, car.speed * 0.55);
       s.shake = 1;

@@ -143,7 +143,6 @@
               <span id="hud-time">18:40</span>
               <div class="hud__timer"><i id="hud-timer-fill"></i></div>
               <span id="hud-timer-label">6:00</span>
-              <span id="hud-speed">0 км/ч</span>
             </div>
 
             <div class="hud__stats">
@@ -172,6 +171,14 @@
           </div>
         </div>
 
+        <div class="speedo" id="speedo" aria-label="Скорость">
+          <svg class="speedo__dial" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="speedo__track" cx="60" cy="60" r="50" pathLength="100" />
+            <circle id="speedo-fill" class="speedo__fill" cx="60" cy="60" r="50" pathLength="100" />
+          </svg>
+          <div class="speedo__read"><b id="speedo-value">0</b><span>км/ч</span></div>
+        </div>
+
         <div id="location" class="location" aria-live="polite">
           <span id="location-kicker">ЛЮБИНСКИЙ ПРОСПЕКТ</span>
           <strong id="location-sub">исторический центр</strong>
@@ -186,11 +193,11 @@
 
         <div class="touch" aria-label="Управление">
           <div class="touch__lane">
-            <button id="btn-up" class="touch__btn" type="button" aria-label="Перестроиться выше">
-              <span aria-hidden="true">↑</span><em>выше</em>
+            <button id="btn-left" class="touch__btn" type="button" aria-label="Перестроиться левее">
+              <span aria-hidden="true">←</span><em>влево</em>
             </button>
-            <button id="btn-down" class="touch__btn" type="button" aria-label="Перестроиться ниже">
-              <span aria-hidden="true">↓</span><em>ниже</em>
+            <button id="btn-right" class="touch__btn" type="button" aria-label="Перестроиться правее">
+              <span aria-hidden="true">→</span><em>вправо</em>
             </button>
           </div>
           <button id="btn-brake" class="touch__brake" type="button" aria-label="Тормоз">
@@ -199,7 +206,7 @@
         </div>
 
         <div class="hud__hint" id="hint">
-          <span><kbd>↑</kbd><kbd>↓</kbd> перестроиться</span>
+          <span><kbd>←</kbd><kbd>→</kbd> перестроиться</span>
           <span><kbd>Space</kbd> тормоз</span>
           <span><kbd>Esc</kbd> пауза</span>
         </div>
@@ -275,7 +282,7 @@
           <div class="howto-grid">
             <div class="howto">
               <div class="howto__art" aria-hidden="true">
-                <span class="howto__van"></span><span class="howto__arrow">↑</span><span class="howto__arrow howto__arrow--down">↓</span>
+                <span class="howto__van"></span><span class="howto__arrow">←</span><span class="howto__arrow howto__arrow--down">→</span>
               </div>
               <h3>Держи полосу</h3>
               <p>Перестраивайся между тремя полосами. Встречный поток, ямы и лёд никто не отменял.</p>
@@ -283,7 +290,7 @@
             <div class="howto">
               <div class="howto__art" aria-hidden="true"><span class="howto__brake">СТОП</span></div>
               <h3>Тормози вовремя</h3>
-              <p>У остановки прижмись к тротуару и сбрось скорость. Чем точнее торможение, тем больше чаевых.</p>
+              <p>У остановки прижмись вправо, к тротуару, и сбрось скорость. Чем точнее торможение, тем больше чаевых.</p>
             </div>
             <div class="howto">
               <div class="howto__art" aria-hidden="true"><span class="howto__people">●●●</span></div>
@@ -292,7 +299,7 @@
             </div>
           </div>
           <div class="howto__rules">
-            <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
+            <p><b>Управление:</b> <kbd>←</kbd><kbd>→</kbd> или <kbd>A</kbd><kbd>D</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
             <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца смены. Пропущенная остановка — жалоба.</p>
             <p><b>Звёзды:</b> за пассажиров, состояние машины, запас времени и отсутствие жалоб. Подсказки — в HUD и на дороге.</p>
           </div>
@@ -373,15 +380,6 @@
             На iPhone: «Поделиться» → «На экран „Домой“». На Android: меню ⋮ → «Установить приложение».
           </p>
           <button id="btn-close-install" class="btn btn--primary modal__cta" type="button">Понятно</button>
-        </div>
-      </div>
-
-      <div id="rotate" class="rotate" role="dialog" aria-modal="true" aria-label="Разверни телефон" aria-hidden="true">
-        <div class="rotate__phone">▭</div>
-        <p>Разверни телефон<br /><span>в горизонтали видно дорогу</span></p>
-        <div class="rotate__actions">
-          <button id="btn-rotate-full" class="btn btn--primary" type="button">На весь экран</button>
-          <button id="btn-rotate-anyway" class="btn btn--ghost" type="button">Играть так</button>
         </div>
       </div>
 

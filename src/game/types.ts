@@ -86,7 +86,7 @@ export interface TrafficCar {
   laneT: number;
   z: number;
   speed: number;
-  kind: 'car' | 'hatch' | 'truck' | 'bus' | 'snowplow';
+  kind: 'car' | 'hatch' | 'truck' | 'bus' | 'snowplow' | 'gazelle' | 'paz';
   color: number;
   len: number;
   height: number;
@@ -98,7 +98,7 @@ export interface TrafficCar {
 
 export interface Hazard {
   id: number;
-  kind: 'pothole' | 'ice';
+  kind: 'pothole' | 'ice' | 'cones';
   lane: number;
   z: number;
   len: number;
@@ -170,6 +170,7 @@ export type GameEvent =
   | { type: 'collision'; car: TrafficCar }
   | { type: 'pothole'; hazard: Hazard }
   | { type: 'ice' }
+  | { type: 'cones'; hazard: Hazard }
   | { type: 'board'; stopIndex: number; boarded: number; dropped: number; perfect: boolean; boardedPeople: Passenger[]; droppedPeople: Passenger[] }
   | { type: 'leftBehind'; stopIndex: number; count: number }
   | { type: 'complaint'; passenger: Passenger; stopIndex: number }
