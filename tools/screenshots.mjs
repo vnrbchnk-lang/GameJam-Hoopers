@@ -62,7 +62,10 @@ await page.evaluate(() => {
     },
   ];
   document.getElementById('toasts')?.replaceChildren();
-  document.getElementById('location')?.classList.remove('is-on');
+  const loc = document.getElementById('location');
+  if (loc) loc.style.opacity = '0';
+  const hint = document.getElementById('hint');
+  if (hint) hint.style.display = 'none';
   document.getElementById('radio')?.classList.remove('is-on');
   void now;
 });
@@ -75,6 +78,8 @@ await page.evaluate(() => {
   const s = app.model.state;
   s.z = 73_000;
   s.speed = 58;
+  s.phase = 'driving';
+  s.boarding = null;
   s.lane = 1;
   s.laneFloat = 1;
   s.laneTarget = 1;
@@ -95,6 +100,10 @@ await page.evaluate(() => {
     },
   ];
   document.getElementById('toasts')?.replaceChildren();
+  const loc = document.getElementById('location');
+  if (loc) loc.style.opacity = '';
+  const hint = document.getElementById('hint');
+  if (hint) hint.style.display = 'none';
   document.getElementById('radio')?.classList.remove('is-on');
 });
 await page.waitForTimeout(700);

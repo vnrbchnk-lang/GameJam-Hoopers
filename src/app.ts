@@ -281,7 +281,11 @@ export class App {
     const onDown = (e: PointerEvent): void => {
       e.preventDefault();
       node.classList.add('is-down');
-      node.setPointerCapture?.(e.pointerId);
+      try {
+        node.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* синтетические события и некоторые браузеры */
+      }
       down();
     };
     const onUp = (e: PointerEvent): void => {
