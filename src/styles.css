@@ -3415,3 +3415,331 @@ body.is-standalone .screen--menu {
     bottom: calc(230px + var(--safe-b));
   }
 }
+
+/* ---------- событие как дорожная табличка ---------- */
+
+.event {
+  background: radial-gradient(90% 70% at 50% 42%, rgba(5, 10, 16, 0.28), rgba(4, 8, 13, 0.72));
+  backdrop-filter: blur(3px);
+}
+
+.event__panel {
+  width: min(720px, 100%);
+  max-height: calc(100dvh - 20px);
+  padding: 0 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 10px 10px 0 rgba(8, 14, 22, 0.55), 0 30px 70px rgba(0, 0, 0, 0.45);
+  transform: translateY(12px) rotate(-0.6deg) scale(0.985);
+}
+
+.event.is-on .event__panel {
+  transform: translateY(0) rotate(-0.6deg) scale(1);
+}
+
+.event__panel::before {
+  content: '';
+  display: block;
+  height: 14px;
+  border-bottom: 3px solid var(--ink);
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 11px, var(--yellow) 11px 22px);
+}
+
+.event__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px 16px;
+}
+
+.event__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 68px;
+  height: 68px;
+  padding: 7px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.event__head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(25px, 3.4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.event__choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 22px;
+}
+
+.event__choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 74px;
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 11px;
+  background: #fffaf0;
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, background 0.18s;
+}
+
+.event__choice:hover,
+.event__choice:focus-visible {
+  background: var(--yellow);
+  outline: none;
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.event__choice:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.event__choice kbd {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.event__choice[data-tone='bad'] kbd {
+  background: var(--red);
+  color: var(--paper);
+}
+
+.event__choice span {
+  display: grid;
+  gap: 3px;
+}
+
+.event__choice b {
+  font-size: clamp(14px, 1.2vw, 17px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.event__choice em {
+  color: rgba(8, 14, 22, 0.58);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.event__timer {
+  height: 7px;
+  margin: 14px 22px 0;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: #e5d9c2;
+  overflow: hidden;
+}
+
+.event__timer i {
+  background: var(--teal);
+}
+
+/* ---------- диспетчер: короткая реплика крупным шрифтом ---------- */
+
+.radio {
+  top: 122px;
+  left: clamp(12px, 2vw, 28px);
+  max-width: min(520px, 64vw);
+  padding: 12px 18px 14px;
+  border: 3px solid var(--ink);
+  border-left: 3px solid var(--ink);
+  border-radius: 12px 14px 14px 7px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 7px 7px 0 rgba(8, 14, 22, 0.45);
+  backdrop-filter: none;
+  transform: translateX(-10px) rotate(-0.4deg);
+}
+
+.radio.is-on {
+  transform: translateX(0) rotate(-0.4deg);
+}
+
+.radio__wave {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 3px solid var(--red);
+  background: radial-gradient(circle, var(--red) 0 3px, transparent 4px);
+}
+
+.radio b {
+  color: var(--red);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+
+.radio p {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: clamp(18px, 1.35vw, 22px);
+  font-weight: 650;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+}
+
+.radio--passenger,
+.radio--passenger .radio__wave {
+  border-color: var(--ink);
+}
+
+.radio--passenger .radio__wave {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-color: var(--teal);
+  background: radial-gradient(circle, var(--teal) 0 3px, transparent 4px);
+}
+
+.radio--passenger b {
+  color: #237a72;
+}
+
+@media (max-width: 820px) {
+  .event__head {
+    padding: 16px 16px 13px;
+    gap: 12px;
+  }
+  .event__icon {
+    width: 54px;
+    height: 54px;
+    padding: 5px;
+  }
+  .event__head h2 {
+    font-size: clamp(23px, 5.4vw, 32px);
+  }
+  .event__choices {
+    padding: 0 16px;
+    gap: 10px;
+  }
+  .event__choice {
+    min-height: 64px;
+    padding: 11px 12px;
+  }
+  .event__timer {
+    margin: 12px 16px 0;
+  }
+  .radio {
+    max-width: min(470px, 68vw);
+  }
+}
+
+@media (max-width: 520px) {
+  .event__panel {
+    border-radius: 13px;
+    padding-bottom: 13px;
+  }
+  .event__panel::before {
+    height: 11px;
+  }
+  .event__head {
+    padding: 13px 13px 11px;
+    gap: 10px;
+  }
+  .event__icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 9px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .event__head h2 {
+    font-size: clamp(22px, 6.2vw, 29px);
+  }
+  .event__choices {
+    grid-template-columns: 1fr;
+    padding: 0 13px;
+    gap: 9px;
+  }
+  .event__choice {
+    min-height: 58px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .event__timer {
+    margin: 11px 13px 0;
+  }
+  .radio {
+    top: 120px;
+    max-width: min(292px, calc(100vw - 146px));
+    padding: 10px 13px 11px;
+    border-width: 2px;
+    box-shadow: 5px 5px 0 rgba(8, 14, 22, 0.45);
+  }
+  .radio__wave {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
+  }
+  .radio p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+}
+
+@media (max-height: 620px) and (orientation: landscape) {
+  .radio {
+    top: 96px;
+    max-width: min(430px, 54vw);
+    padding: 9px 14px 10px;
+  }
+  .radio__wave {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
+  }
+  .radio b {
+    font-size: 9px;
+  }
+  .radio p {
+    font-size: 16px;
+    line-height: 1.28;
+  }
+  .event__panel {
+    width: min(640px, 100%);
+  }
+  .event__head {
+    padding: 12px 16px 10px;
+  }
+  .event__icon {
+    width: 48px;
+    height: 48px;
+    padding: 4px;
+  }
+  .event__head h2 {
+    font-size: 26px;
+  }
+  .event__choice {
+    min-height: 54px;
+    padding: 9px 11px;
+  }
+}

@@ -412,6 +412,7 @@ export class GameModel {
         title: def.title,
         radio: def.radio,
         prompt: def.prompt,
+        visual: def.visual,
         choices: def.choices,
         t: 0,
         duration: EVENT_DECISION_TIME,

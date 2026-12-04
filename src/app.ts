@@ -45,6 +45,27 @@ function el<T extends HTMLElement>(id: string): T {
   return node as T;
 }
 
+/** Плоские иконки событий в языке игры: толстый контур, 3–4 цвета. */
+function eventIconMarkup(visual: PendingEvent['visual']): string {
+  const open = '<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" stroke="#0b1119" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">';
+  if (visual === 'tram') {
+    return `${open}<rect x="10" y="18" width="44" height="28" rx="3" fill="#f6efdf"/><rect x="10" y="36" width="44" height="10" rx="2" fill="#e3543c"/><rect x="15" y="23" width="9" height="9" fill="#f5c451"/><rect x="27" y="23" width="9" height="9" fill="#f5c451"/><rect x="39" y="23" width="9" height="9" fill="#f5c451"/><circle cx="20" cy="49" r="4" fill="#0b1119"/><circle cx="44" cy="49" r="4" fill="#0b1119"/><path d="M22 18 L22 10 L42 10 L42 18" stroke="#3f938c"/><path d="M14 10 L50 10" stroke="#3f938c"/></svg>`;
+  }
+  if (visual === 'barrier') {
+    return `${open}<path d="M12 40 L52 40" stroke-width="8"/><path d="M18 40 L18 54 M46 40 L46 54" stroke-width="4"/><rect x="10" y="22" width="44" height="14" rx="2" fill="#e3543c"/><path d="M16 22 L22 36 M28 22 L34 36 M40 22 L46 36" stroke="#f6efdf" stroke-width="5"/><circle cx="50" cy="17" r="4" fill="#f5c451"/></svg>`;
+  }
+  if (visual === 'evac') {
+    return `${open}<rect x="8" y="34" width="48" height="14" rx="2" fill="#f5c451"/><path d="M12 34 L12 24 L28 24 L28 34" fill="#f5c451"/><rect x="16" y="27" width="8" height="6" fill="#1a2a33"/><rect x="34" y="26" width="16" height="8" rx="2" fill="#e3543c"/><circle cx="18" cy="49" r="5" fill="#0b1119"/><circle cx="34" cy="49" r="5" fill="#0b1119"/><circle cx="48" cy="49" r="5" fill="#0b1119"/><path d="M14 20 L18 16 L22 20" stroke="#e3543c"/></svg>`;
+  }
+  if (visual === 'signal') {
+    return `${open}<path d="M32 54 L32 32" stroke-width="5"/><rect x="23" y="10" width="18" height="26" rx="3" fill="#0b1119"/><circle cx="32" cy="18" r="5" fill="#f5c451"/><circle cx="32" cy="28" r="4" fill="#3f938c"/><path d="M16 54 L48 54" stroke-width="4"/></svg>`;
+  }
+  if (visual === 'wind') {
+    return `${open}<path d="M14 18 L14 48" stroke-width="4"/><path d="M14 18 L44 24 L14 32 Z" fill="#e3543c"/><path d="M36 42 C42 38 48 46 54 42 M38 49 C44 45 50 53 56 49" stroke="#88cde0"/></svg>`;
+  }
+  return `${open}<path d="M32 50 C18 40 12 33 12 24 C12 17 18 13 24 15 C28 16 31 20 32 23 C33 20 36 16 40 15 C46 13 52 17 52 24 C52 33 46 40 32 50Z" fill="#e3543c"/><path d="M20 32 L27 32 L30 26 L34 38 L37 32 L44 32" stroke="#f6efdf" stroke-width="3"/></svg>`;
+}
+
 function svgEl<T extends SVGElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Не найден SVG-элемент #${id}`);
@@ -116,8 +137,7 @@ export class App {
   private comboEl: HTMLElement;
   private eventEl: HTMLElement;
   private eventTitle: HTMLElement;
-  private eventRadio: HTMLElement;
-  private eventPrompt: HTMLElement;
+  private eventIcon: HTMLElement;
   private eventChoices: HTMLElement;
   private eventTimerFill: HTMLElement;
   private eventSignature = '';
@@ -179,8 +199,7 @@ export class App {
     this.comboEl = el('combo');
     this.eventEl = el('event');
     this.eventTitle = el('event-title');
-    this.eventRadio = el('event-radio');
-    this.eventPrompt = el('event-prompt');
+    this.eventIcon = el('event-icon');
     this.eventChoices = el('event-choices');
     this.eventTimerFill = el('event-timer-fill');
     this.garageTitle = el('garage-title');
@@ -1009,14 +1028,14 @@ export class App {
   private renderEventCard(pending: PendingEvent): void {
     this.eventSignature = pending.defId;
     this.eventTitle.textContent = pending.title;
-    this.eventRadio.textContent = `«${pending.radio}»`;
-    this.eventPrompt.textContent = pending.prompt;
+    this.eventIcon.innerHTML = eventIconMarkup(pending.visual);
     this.eventChoices.replaceChildren();
     pending.choices.forEach((choice, index) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'event__choice';
       button.dataset.choice = String(index);
+      button.dataset.tone = choice.effect.tone;
       const key = document.createElement('kbd');
       key.textContent = String(index + 1);
       const copy = document.createElement('span');
@@ -1229,7 +1248,7 @@ export class App {
     this.radioEl.classList.remove('radio--passenger');
     this.radioText.textContent = text;
     this.radioEl.classList.add('is-on');
-    this.radioTimer = 7;
+    this.radioTimer = 6;
     this.audio.play('radio', { volume: 0.2, pan: -0.1 });
   }
 

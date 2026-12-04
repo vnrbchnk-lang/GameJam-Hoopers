@@ -131,6 +131,7 @@ export interface PendingEvent {
   title: string;
   radio: string;
   prompt: string;
+  visual: SideEventDef['visual'];
   choices: EventChoice[];
   /** Сколько секунд висит карточка до автоматического решения. */
   t: number;

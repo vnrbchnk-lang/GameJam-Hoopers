@@ -72,4 +72,4 @@ PNG-газета, лидерборд/ghost, доступность, реальн
 
 - Игра: https://vnrbchnk-lang.github.io/GameJam-Hoopers/
 - Репозиторий: https://github.com/vnrbchnk-lang/GameJam-Hoopers
-- Релиз: https://github.com/vnrbchnk-lang/GameJam-Hoopers/releases/tag/v2.0.0
+- Релиз: https://github.com/vnrbchnk-lang/GameJam-Hoopers/releases/tag/v2.0.1
