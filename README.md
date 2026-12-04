@@ -3,6 +3,8 @@
 **Аркадная игра о последней смене омской маршрутки.**  
 Кейс «Омск», Game Jam 2026. Одна миссия, три района, шесть остановок, один город.
 
+**Команда:** Рябченко Иван · Бабикова София
+
 [![Играть в браузере](https://img.shields.io/badge/▶_играть-в_браузере-f5c451?style=for-the-badge)](https://vnrbchnk-lang.github.io/GameJam-Hoopers/)
 [![Скачать одним файлом](https://img.shields.io/badge/⬇_скачать-HTML_одним_файлом-3f938c?style=for-the-badge)](https://github.com/vnrbchnk-lang/GameJam-Hoopers/raw/main/release/omsk-347.html)
 [![Питч](https://img.shields.io/badge/🎤_питч-3_минуты-e3543c?style=for-the-badge)](PITCH.md)
@@ -237,8 +239,9 @@ Python 3.9+, NumPy, FFmpeg.
 ## Команда и контекст
 
 - Кейс: **«Омск»**, Game Jam 2026 (04–07.12.2026).
-- Команда: **GameJam Hoopers**.
+- Команда: **Рябченко Иван, Бабикова София** (GameJam Hoopers).
 - Питч на 3 минуты и ответы на вопросы: [PITCH.md](PITCH.md).
+- Планы следующей итерации и передача контекста: [HANDOFF.md](HANDOFF.md).
 - Лицензия кода: [MIT](LICENSE).
 
 Сделано с уважением к Омску и людям, которые каждый вечер едут домой.
