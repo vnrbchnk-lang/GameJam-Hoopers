@@ -147,6 +147,7 @@ export class App {
   private garageCondition: HTMLElement;
   private garageReputation: HTMLElement;
   private garageUpgrades: HTMLElement;
+  private garageAlert: HTMLElement;
   private garagePreview: HTMLElement;
   private locationEl: HTMLElement;
   private locationKicker: HTMLElement;
@@ -208,6 +209,7 @@ export class App {
     this.garageCondition = el('garage-condition');
     this.garageReputation = el('garage-reputation');
     this.garageUpgrades = el('garage-upgrades');
+    this.garageAlert = el('garage-alert');
     this.garagePreview = el('garage-preview');
     this.locationEl = el('location');
     this.locationKicker = el('location-kicker');
@@ -1295,13 +1297,14 @@ export class App {
     const totals = shiftTotals(shift);
     const last = shift.results[shift.results.length - 1];
     const towed = Boolean(last && !last.win);
-    this.garageTitle.textContent = towed
-      ? `Эвакуатор · после рейса ${shift.run} из 3`
-      : `После рейса ${shift.run} из 3`;
+    this.garageTitle.textContent = `После рейса ${shift.run} из 3`;
     this.garageMeta.textContent =
       `Заработано ${formatMoney(totals.earned)} · довезено ${totals.delivered} · ` +
-      `идеальных остановок ${totals.perfectStops}` +
-      (towed ? ' · один рейс сорван, но смена продолжается' : '');
+      `идеальных остановок ${totals.perfectStops}`;
+    this.garageAlert.hidden = !towed;
+    this.garageAlert.textContent = towed
+      ? 'Эвакуатор привёз машину. Рейс сорван, но смена продолжается.'
+      : '';
     this.garageMoney.textContent = `${Math.round(shift.money).toLocaleString('ru-RU')} ₽`;
     this.garageCondition.textContent = `${Math.round(shift.condition)}%`;
     this.garageReputation.textContent = String(Math.round(shift.reputation));
@@ -1354,9 +1357,10 @@ export class App {
       this.garageUpgrades.appendChild(card);
     }
 
+    const runsLeft = TOTAL_RUNS - shift.run;
     this.garagePreview.textContent =
       `${nextRunLabel(shift)} · состояние ${Math.round(shift.condition)}% · ` +
-      `репутация ${Math.round(shift.reputation)} · ${plural(TOTAL_RUNS - shift.run, ['рейс', 'рейса', 'рейсов'])} впереди` +
+      `репутация ${Math.round(shift.reputation)} · осталось ${runsLeft} ${plural(runsLeft, ['рейс', 'рейса', 'рейсов'])}` +
       (shift.purchasedThisGarage ? ' · заезд закрыт' : ' · одно решение за заезд');
   }
 
