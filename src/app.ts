@@ -75,6 +75,7 @@ export class App {
   private tutorialEl: HTMLElement;
   private salonButton: HTMLElement;
   private radioEl: HTMLElement;
+  private radioLabel: HTMLElement;
   private radioText: HTMLElement;
   private toastsEl: HTMLElement;
   private comboEl: HTMLElement;
@@ -121,6 +122,7 @@ export class App {
     this.tutorialEl = el('tutorial');
     this.salonButton = el('btn-salon');
     this.radioEl = el('radio');
+    this.radioLabel = el('radio-label');
     this.radioText = el('radio-text');
     this.toastsEl = el('toasts');
     this.comboEl = el('combo');
@@ -604,6 +606,7 @@ export class App {
     this.pauseModal.classList.remove('is-open');
     this.toastsEl.innerHTML = '';
     this.radioEl.classList.remove('is-on');
+    this.radioEl.classList.remove('radio--passenger');
     this.comboEl.classList.remove('is-on');
     this.showScreen('game');
     this.audio.setMode('game');
@@ -745,6 +748,23 @@ export class App {
           this.audio.play('bell', { volume: 0.3, rate: 0.68 });
           this.showToast(`${ev.passenger.name} не доехал(а): жалоба`, 'bad');
           this.buzz([16, 50, 16]);
+          break;
+        }
+        case 'request': {
+          this.showPassenger(ev.request.passengerName, ev.text);
+          this.showToast('Остановка по просьбе: прижмись к тротуару', '');
+          break;
+        }
+        case 'requestDone': {
+          this.audio.play('coin', { volume: 0.5, pan: 0.2 });
+          this.scene.effects.text(px + 40, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 18);
+          this.showToast(`${ev.request.passengerName}: спасибо, с меня пирожок`, 'good');
+          this.buzz([8, 30, 8]);
+          break;
+        }
+        case 'requestFailed': {
+          this.audio.play('bell', { volume: 0.28, rate: 0.62 });
+          this.showToast(`${ev.request.passengerName} не дождался ларька`, 'bad');
           break;
         }
         case 'tip': {
@@ -944,10 +964,21 @@ export class App {
   }
 
   private showRadio(text: string): void {
+    this.radioLabel.textContent = 'ДИСПЕТЧЕР';
+    this.radioEl.classList.remove('radio--passenger');
     this.radioText.textContent = text;
     this.radioEl.classList.add('is-on');
     this.radioTimer = 7;
     this.audio.play('radio', { volume: 0.35, pan: -0.1 });
+  }
+
+  private showPassenger(name: string, text: string): void {
+    this.radioLabel.textContent = name.toUpperCase();
+    this.radioEl.classList.add('radio--passenger');
+    this.radioText.textContent = text;
+    this.radioEl.classList.add('is-on');
+    this.radioTimer = 8;
+    this.audio.play('door', { volume: 0.28, pan: 0.25 });
   }
 
   private showToast(text: string, kind: 'good' | 'bad' | '' = ''): void {
@@ -1041,8 +1072,13 @@ export class App {
     const leftBit = res.leftBehind > 0
       ? ` · ${res.leftBehind} ${plural(res.leftBehind, ['остался на остановке', 'остались на остановке', 'остались на остановке'])}`
       : '';
+    const requestBit = res.requestsServed > 0
+      ? ' · остановил у ларька'
+      : res.requestsFailed > 0
+        ? ' · ларёк не дождался'
+        : '';
     this.resultEls.reason.textContent = res.win
-      ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''}${complaintBit}${leftBit} · рейтинг ${res.score}`
+      ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''}${complaintBit}${leftBit}${requestBit} · рейтинг ${res.score}`
       : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} · рейтинг ${res.score}`;
     this.resultEls.stamp.classList.toggle('is-on', newRecord);
     if (newRecord) this.resultEls.stamp.textContent = 'ЛИЧНЫЙ РЕКОРД';

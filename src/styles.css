@@ -1154,6 +1154,19 @@ button {
   line-height: 1.4;
 }
 
+.radio--passenger {
+  border-left-color: var(--teal);
+}
+
+.radio--passenger .radio__wave {
+  border-color: var(--teal);
+  background: radial-gradient(circle, var(--teal) 0 2px, transparent 3px);
+}
+
+.radio--passenger b {
+  color: #7fd6a8;
+}
+
 .combo {
   position: absolute;
   top: 37%;

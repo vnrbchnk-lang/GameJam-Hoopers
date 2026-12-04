@@ -1,5 +1,5 @@
 import { ROUTE, districtAt } from './route';
-import { buildRoster, rosterTotal } from './passengers';
+import { buildRoster, requestLine, rosterTotal } from './passengers';
 import type {
   GameEvent,
   GameState,
@@ -18,6 +18,12 @@ const BRAKE = 54;
 const VAN_LEN = 230;
 const STOP_ZONE = 1200;
 const BOARD_SPEED = 30;
+/** Ларёк между «Площадью» и мостом: просьба пассажира и остановка по требованию. */
+const KIOSK_Z = 63_000;
+const KIOSK_ZONE = 700;
+const REQUEST_ANNOUNCE_Z = 59_000;
+const REQUEST_SPEED = 24;
+const REQUEST_TIP = 60;
 
 interface Control {
   lane: number;
@@ -91,6 +97,9 @@ export class GameModel {
       deliveredList: [],
       complaintList: [],
       leftBehind: 0,
+      sideRequest: null,
+      requestsServed: 0,
+      requestsFailed: 0,
       nextStop: firstStop,
       tutorial: 0,
       tutorialDone: false,
@@ -193,6 +202,7 @@ export class GameModel {
     this.updateTraffic(dt);
     this.updateHazards(dt);
     this.checkStops();
+    this.updateSideRequest();
     this.checkCollisions();
     this.updateTutorial();
 
@@ -279,6 +289,41 @@ export class GameModel {
         s.events.push({ type: 'complaint', passenger, stopIndex: index });
       }
     }
+  }
+
+  /** Просьба «останови у ларька»: появилась, выполнена или провалена. */
+  private updateSideRequest(): void {
+    const s = this.state;
+    const request = s.sideRequest;
+    if (request) {
+      if (request.status !== 'announced') return;
+      const inZone = Math.abs(s.z - request.z) <= KIOSK_ZONE;
+      if (inZone && s.laneFloat > 1.55 && s.speed <= REQUEST_SPEED) {
+        request.status = 'done';
+        s.requestsServed += 1;
+        s.tips += REQUEST_TIP;
+        s.money += REQUEST_TIP;
+        s.events.push({ type: 'requestDone', request, tip: REQUEST_TIP });
+      } else if (s.z > request.z + KIOSK_ZONE + 500) {
+        request.status = 'failed';
+        s.requestsFailed += 1;
+        s.events.push({ type: 'requestFailed', request });
+      }
+      return;
+    }
+
+    if (s.z < REQUEST_ANNOUNCE_Z || s.z > KIOSK_Z - 1500) return;
+    const passenger = s.onboardList.find((p) => p.named && p.to >= 4);
+    if (!passenger) return;
+    const next = {
+      id: 'kiosk',
+      passengerId: passenger.id,
+      passengerName: passenger.name,
+      z: KIOSK_Z,
+      status: 'announced' as const,
+    };
+    s.sideRequest = next;
+    s.events.push({ type: 'request', request: next, text: requestLine(passenger.kind) });
   }
 
   private beginBoarding(index: number): void {
@@ -665,9 +710,11 @@ export class GameModel {
         s.condition * 9 +
         s.timeLeft * 4 +
         s.perfectStops * 30 +
-        s.stopsServed * 12 -
+        s.stopsServed * 12 +
+        s.requestsServed * 35 -
         complaints * 18 -
-        s.leftBehind * 4,
+        s.leftBehind * 4 -
+        s.requestsFailed * 12,
     );
     const people = s.deliveredList.map((p) => ({
       name: p.name,
@@ -690,6 +737,8 @@ export class GameModel {
       perfectStops: s.perfectStops,
       complaints,
       leftBehind: s.leftBehind,
+      requestsServed: s.requestsServed,
+      requestsFailed: s.requestsFailed,
       people,
       stars,
       score,

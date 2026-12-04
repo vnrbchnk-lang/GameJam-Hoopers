@@ -148,6 +148,65 @@ describe('game model', () => {
     expect(m.state.events.some((e) => e.type === 'complaint')).toBe(true);
   });
 
+  it('asks to stop at the kiosk when a named passenger is onboard', () => {
+    const m = model();
+    m.state.served = [true, true, true, false, false, false];
+    m.state.nextStop = 3;
+    m.state.onboardList = [
+      person({ id: 'nina-test', name: 'Нина', from: 0, to: 4, named: true, kind: 'babushka' }),
+    ];
+    m.state.onboard = 1;
+    m.state.z = 59_000;
+    m.state.speed = 40;
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.sideRequest?.status).toBe('announced');
+    expect(m.state.events.some((e) => e.type === 'request')).toBe(true);
+  });
+
+  it('rewards a stop at the kiosk and penalises driving past', () => {
+    const m = model();
+    m.state.served = [true, true, true, false, false, false];
+    m.state.nextStop = 3;
+    m.state.sideRequest = {
+      id: 'kiosk',
+      passengerId: 'nina-test',
+      passengerName: 'Нина',
+      z: 63_000,
+      status: 'announced',
+    };
+    m.state.z = 63_000;
+    m.state.speed = 10;
+    m.state.lane = 2;
+    m.state.laneFloat = 2;
+    m.state.money = 0;
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.update(1 / 60, { lane: 0, brake: true });
+    expect(m.state.sideRequest.status).toBe('done');
+    expect(m.state.requestsServed).toBe(1);
+    expect(m.state.money).toBeGreaterThanOrEqual(60);
+
+    const n = model();
+    n.state.served = [true, true, true, false, false, false];
+    n.state.nextStop = 3;
+    n.state.sideRequest = {
+      id: 'kiosk',
+      passengerId: 'nina-test',
+      passengerName: 'Нина',
+      z: 63_000,
+      status: 'announced',
+    };
+    n.state.z = 64_300;
+    n.state.speed = 50;
+    n.state.traffic = [];
+    n.state.hazards = [];
+    n.update(1 / 60, { lane: 0, brake: false });
+    expect(n.state.sideRequest.status).toBe('failed');
+    expect(n.state.requestsFailed).toBe(1);
+  });
+
   it('marks a stop missed and points to the next one', () => {
     const m = model();
     const stop = ROUTE.stops[0];

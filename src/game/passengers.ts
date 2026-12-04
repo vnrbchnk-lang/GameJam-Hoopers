@@ -167,6 +167,22 @@ export function passengerKindLabel(kind: PassengerKind): string {
   return KIND_LABEL[kind];
 }
 
+/** Просьба остановиться у ларька — вне обычной остановки. */
+export function requestLine(kind: PassengerKind): string {
+  switch (kind) {
+    case 'babushka':
+      return 'Сынок, притормози у ларька — за пирожками.';
+    case 'worker':
+      return 'Шеф, у ларька останови, воды возьму.';
+    case 'student':
+      return 'Можно у ларька? Энергетик кончился.';
+    case 'musician':
+      return 'У ларька тормозни, за водой.';
+    case 'cat':
+      return 'Мяу! (хозяйка: «Ему водички, пожалуйста».)';
+  }
+}
+
 function shuffle<T>(list: T[], rng: () => number): T[] {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i -= 1) {

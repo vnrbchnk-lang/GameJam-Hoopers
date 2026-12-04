@@ -81,6 +81,32 @@ async function run(name, browserType, viewport, options = {}) {
     await page.click('#btn-salon-close');
     await page.waitForTimeout(200);
 
+    await page.evaluate(() => {
+      const s = window.__OMSK__.model.state;
+      s.served = [true, true, true, false, false, false];
+      s.nextStop = 3;
+      s.sideRequest = {
+        id: 'kiosk',
+        passengerId: 'nina',
+        passengerName: 'Нина Петровна',
+        z: 63_000,
+        status: 'announced',
+      };
+      s.z = 63_000;
+      s.speed = 10;
+      s.lane = 2;
+      s.laneFloat = 2;
+      s.laneTarget = 2;
+      s.traffic = [];
+      s.hazards = [];
+    });
+    await page.waitForTimeout(350);
+    const kiosk = await page.evaluate(() => ({
+      status: window.__OMSK__.model.state.sideRequest?.status,
+      served: window.__OMSK__.model.state.requestsServed,
+    }));
+    if (kiosk.status !== 'done' || kiosk.served !== 1) throw new Error('просьба у ларька не сработала');
+
     await page.click('#btn-pause');
     await page.waitForTimeout(250);
     const paused = await page.evaluate(() => document.getElementById('pause').classList.contains('is-open'));

@@ -25,6 +25,16 @@ export interface Passenger {
   named: boolean;
 }
 
+/** Просьба пассажира остановиться по пути, вне обычной остановки. */
+export interface SideRequest {
+  id: string;
+  passengerId: string;
+  passengerName: string;
+  /** Позиция ларька вдоль маршрута. */
+  z: number;
+  status: 'announced' | 'done' | 'failed';
+}
+
 export interface StopDef {
   id: string;
   name: string;
@@ -138,6 +148,9 @@ export interface GameState {
   complaintList: Passenger[];
   /** Не влезли в салон или остались на пропущенной остановке. */
   leftBehind: number;
+  sideRequest: SideRequest | null;
+  requestsServed: number;
+  requestsFailed: number;
   nextStop: number;
   tutorial: number;
   tutorialDone: boolean;
@@ -160,6 +173,9 @@ export type GameEvent =
   | { type: 'board'; stopIndex: number; boarded: number; dropped: number; perfect: boolean; boardedPeople: Passenger[]; droppedPeople: Passenger[] }
   | { type: 'leftBehind'; stopIndex: number; count: number }
   | { type: 'complaint'; passenger: Passenger; stopIndex: number }
+  | { type: 'request'; request: SideRequest; text: string }
+  | { type: 'requestDone'; request: SideRequest; tip: number }
+  | { type: 'requestFailed'; request: SideRequest }
   | { type: 'miss'; stopIndex: number }
   | { type: 'tip'; amount: number }
   | { type: 'radio'; text: string }
@@ -190,6 +206,8 @@ export interface RunResult {
   perfectStops: number;
   complaints: number;
   leftBehind: number;
+  requestsServed: number;
+  requestsFailed: number;
   people: ResultPerson[];
   stars: number;
   score: number;

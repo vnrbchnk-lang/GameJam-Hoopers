@@ -248,6 +248,7 @@ export class Scene {
 
     // Фары маршрутки — на дорогу.
     this.drawHeadlight(state, playerX);
+    this.drawKioskBay(state, playerX);
 
     // Машины и маршрутка, по полосам.
     const renderables: { lane: number; draw: () => void }[] = [];
@@ -325,6 +326,7 @@ export class Scene {
       });
     }
 
+    this.drawKiosk(state, playerX, pal);
     this.drawSalonMirror(state, pal);
 
     // Фонари на переднем плане.
@@ -355,6 +357,129 @@ export class Scene {
    * Зеркало салона: маленький кадр «изнутри», где видно людей, которых везёшь.
    * Это не HUD, а часть кадра — тёплое стекло, отражение и лица пассажиров.
    */
+  /** Карман на дороге у ларька. Рисуется до машин, чтобы не перекрывать маршрутку. */
+  private drawKioskBay(state: GameState, playerX: number): void {
+    const request = state.sideRequest;
+    if (!request || request.status !== 'announced') return;
+    const { ctx, w } = this.view;
+    const x = playerX + (request.z - state.z);
+    if (x < -800 || x > w + 800) return;
+    const bayY = laneCenter(2);
+    ctx.save();
+    ctx.setLineDash([12, 9]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(245,196,81,0.95)';
+    ctx.strokeRect(x - 700, bayY - 27, 1400, 54);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(245,196,81,0.09)';
+    ctx.fillRect(x - 698, bayY - 25, 1396, 50);
+    ctx.fillStyle = '#f5c451';
+    ctx.font = '900 12px Onest, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ОСТАНОВКА ПО ПРОСЬБЕ', x, bayY);
+    ctx.restore();
+  }
+
+  /** Ларёк по просьбе пассажира: тёплое окно, снег на крыше и карман на дороге. */
+  private drawKiosk(state: GameState, playerX: number, pal: (typeof PALETTES)['center']): void {
+    const request = state.sideRequest;
+    if (!request) return;
+    const { ctx, w } = this.view;
+    // Ларёк стоит чуть впереди кармана, чтобы не закрывать маршрутку в момент остановки.
+    const x = playerX + (request.z - state.z) + 520;
+    if (x < -700 || x > w + 700) return;
+    const base = 892;
+    const kx = x - 85;
+    const ky = base - 128;
+
+    ctx.save();
+    // Тень.
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.beginPath();
+    ctx.ellipse(x, base + 4, 120, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Тёплый ореол.
+    const glow = ctx.createRadialGradient(x, ky + 78, 10, x, ky + 78, 190);
+    glow.addColorStop(0, rgba(pal.lamp, 0.3));
+    glow.addColorStop(1, rgba(pal.lamp, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 210, ky - 40, 420, 220);
+
+    // Корпус.
+    ctx.fillStyle = '#4a3a2e';
+    roundRect(ctx, kx, ky, 170, 128, 5);
+    ctx.fill();
+    ctx.fillStyle = '#382b23';
+    ctx.fillRect(kx + 8, ky + 8, 154, 112);
+    // Окно.
+    const win = ctx.createLinearGradient(0, ky + 26, 0, ky + 92);
+    win.addColorStop(0, '#ffd98a');
+    win.addColorStop(1, '#e59a4e');
+    ctx.fillStyle = win;
+    ctx.fillRect(kx + 18, ky + 30, 134, 62);
+    ctx.strokeStyle = 'rgba(30,24,20,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(kx + 18, ky + 30, 134, 62);
+    // Полка с пирожками.
+    ctx.fillStyle = 'rgba(80,48,30,0.55)';
+    ctx.fillRect(kx + 24, ky + 68, 122, 4);
+    for (let i = 0; i < 4; i += 1) {
+      ctx.fillStyle = i % 2 ? '#d9a35f' : '#c98645';
+      ctx.beginPath();
+      ctx.ellipse(kx + 40 + i * 28, ky + 62, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Прилавок.
+    ctx.fillStyle = '#2a211c';
+    ctx.fillRect(kx + 18, ky + 96, 134, 20);
+    // Навес.
+    ctx.fillStyle = '#f5c451';
+    ctx.fillRect(kx - 6, ky + 4, 182, 18);
+    ctx.fillStyle = '#3f938c';
+    for (let i = 0; i < 5; i += 1) ctx.fillRect(kx + 4 + i * 36, ky + 4, 18, 18);
+    // Снег на крыше.
+    ctx.fillStyle = '#f3ecdf';
+    ctx.beginPath();
+    ctx.moveTo(kx - 10, ky - 2);
+    ctx.quadraticCurveTo(x, ky - 16, kx + 180, ky - 2);
+    ctx.lineTo(kx + 180, ky + 4);
+    ctx.quadraticCurveTo(x, ky - 8, kx - 10, ky + 4);
+    ctx.closePath();
+    ctx.fill();
+    // Вывеска.
+    ctx.fillStyle = '#121820';
+    ctx.fillRect(kx + 40, ky + 106, 90, 16);
+    ctx.fillStyle = '#f5c451';
+    ctx.font = '900 10px Unbounded, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ЛАРЁК', x, ky + 115);
+
+    if (request.status === 'announced') {
+      // Стрелка на тротуар.
+      ctx.fillStyle = 'rgba(245,196,81,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(x, ky + 128);
+      ctx.lineTo(x - 8, ky + 146);
+      ctx.lineTo(x + 8, ky + 146);
+      ctx.closePath();
+      ctx.fill();
+    } else if (request.status === 'done') {
+      ctx.fillStyle = '#7fd6a8';
+      ctx.font = '900 16px Onest, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('СПАСИБО', x, ky - 24);
+    } else {
+      ctx.fillStyle = 'rgba(227,84,60,0.85)';
+      ctx.font = '900 12px Onest, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ПРОЕХАЛИ', x, ky - 24);
+    }
+    ctx.restore();
+  }
+
   private drawSalonMirror(state: GameState, pal: (typeof PALETTES)['center']): void {
     const { ctx, w } = this.view;
     if (state.onboardList.length === 0) return;
