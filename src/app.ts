@@ -49,6 +49,7 @@ export class App {
     time: HTMLElement;
     timerFill: HTMLElement;
     timerLabel: HTMLElement;
+    speed: HTMLElement;
     seats: HTMLElement;
     condition: HTMLElement;
     money: HTMLElement;
@@ -90,6 +91,7 @@ export class App {
       time: el('hud-time'),
       timerFill: el('hud-timer-fill'),
       timerLabel: el('hud-timer-label'),
+      speed: el('hud-speed'),
       seats: el('hud-seats'),
       condition: el('hud-condition'),
       money: el('hud-money'),
@@ -186,13 +188,8 @@ export class App {
       const best = document.getElementById('menu-best');
       if (best) best.textContent = 'рекорд сброшен';
     });
-    el('btn-sound').addEventListener('click', () => {
-      const next = !(this.save.settings.music || this.save.settings.sfx);
-      this.save.settings.music = next;
-      this.save.settings.sfx = next;
-      this.applySettings(true);
-      writeSave(this.save);
-    });
+    el('btn-sound').addEventListener('click', () => this.toggleSound());
+    el('btn-pause-sound').addEventListener('click', () => this.toggleSound());
     el('btn-pause').addEventListener('click', () => this.togglePause());
     el('btn-resume').addEventListener('click', () => this.togglePause(false));
     el('btn-pause-howto').addEventListener('click', () => this.openModal('modal-howto'));
@@ -244,6 +241,11 @@ export class App {
 
     window.addEventListener('keydown', (e) => {
       if (e.defaultPrevented) return;
+      if ((e.key === 'm' || e.key === 'M') && !e.repeat) {
+        this.toggleSound();
+        if (this.screen === 'game') this.showToast(this.save.settings.music || this.save.settings.sfx ? 'Звук включён' : 'Звук выключен', '');
+        return;
+      }
       if (e.key === 'Enter' && !e.repeat) {
         if (this.screen === 'menu' && !this.anyModalOpen()) {
           e.preventDefault();
@@ -307,6 +309,14 @@ export class App {
         : 'рекорд: —';
   }
 
+  private toggleSound(): void {
+    const next = !(this.save.settings.music || this.save.settings.sfx);
+    this.save.settings.music = next;
+    this.save.settings.sfx = next;
+    this.applySettings(true);
+    writeSave(this.save);
+  }
+
   private applySettings(playClick: boolean): void {
     document.body.classList.toggle('calm', this.save.settings.calm);
     this.scene.calm = this.save.settings.calm;
@@ -323,6 +333,8 @@ export class App {
     music.checked = this.save.settings.music;
     sfx.checked = this.save.settings.sfx;
     calm.checked = this.save.settings.calm;
+    const pauseSound = document.getElementById('btn-pause-sound');
+    if (pauseSound) pauseSound.textContent = on ? 'Звук: вкл' : 'Звук: выкл';
     if (playClick) this.audio.play('click', { volume: 0.3 });
   }
 
@@ -533,6 +545,8 @@ export class App {
     this.hud.distance.textContent = formatMeters(dist);
     this.hud.time.textContent = formatClock(s.clock);
     this.hud.timerLabel.textContent = formatTime(s.timeLeft);
+    this.hud.speed.textContent = `${Math.round(s.speed)} км/ч`;
+    this.hud.speed.style.color = s.speed <= 30 ? 'var(--teal)' : 'rgba(246,239,223,0.55)';
     this.hud.timerFill.style.width = `${clamp((s.timeLeft / ROUTE.duration) * 100, 0, 100)}%`;
     this.hud.timerFill.style.background = s.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.hud.seats.textContent = `${s.onboard}/${ROUTE.capacity}`;
@@ -719,7 +733,7 @@ export class App {
 
   private async share(): Promise<void> {
     const res = this.model.getResult();
-    const text = `«ОМСК 347» — ${res.win ? 'смена закрыта' : 'смена сорвана'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск`;
+    const text = `«ОМСК 347» — ${res.win ? 'смена закрыта' : 'смена сорвана'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск\nhttps://vnrbchnk-lang.github.io/GameJam-Hoopers/`;
     try {
       await navigator.clipboard.writeText(text);
       this.resultEls.share.textContent = 'Скопировано';

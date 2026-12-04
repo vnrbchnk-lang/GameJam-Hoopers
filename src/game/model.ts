@@ -123,7 +123,9 @@ export class GameModel {
     }
 
     s.runTime += dt;
-    s.clock = this.route.startClock + (s.runTime / 60) * 17;
+    s.clock =
+      this.route.startClock +
+      Math.min(1, s.z / this.route.finalAt) * (19 * 60 + 48 - this.route.startClock);
     s.timeLeft = Math.max(0, s.timeLeft - dt);
 
     if (s.phase === 'boarding') {

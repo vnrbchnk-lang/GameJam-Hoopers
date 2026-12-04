@@ -59,6 +59,7 @@
 | Полоса выше / ниже | `↑` / `↓`, `W` / `S` | кнопки «выше» / «ниже» |
 | Тормоз | `Space` (удерживать) | круглая кнопка «СТОП» |
 | Пауза | `Esc` | кнопка `Ⅱ` |
+| Звук | `M` | кнопка в паузе / меню |
 | Начать / повторить | `Enter` | кнопка «Начать смену» |
 
 **Звёзды**
@@ -178,6 +179,7 @@ npm run dev        # http://localhost:5173
 npm test           # 12 unit-тестов модели
 npm run build      # dist/index.html — один самодостаточный файл
 npm run shots      # 4 скриншота (нужен Chromium Playwright)
+npm run qa         # smoke-тест Chromium + WebKit
 npm run audio      # пересобрать музыку и SFX (Python + NumPy + FFmpeg)
 ```
 

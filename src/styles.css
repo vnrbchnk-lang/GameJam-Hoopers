@@ -2429,3 +2429,18 @@ button {
 .ticket__best b {
   color: var(--ink);
 }
+
+#hud-speed {
+  color: rgba(246, 239, 223, 0.55);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.2s;
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  #hud-speed {
+    font-size: 7px;
+  }
+}
