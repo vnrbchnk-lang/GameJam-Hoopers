@@ -3,7 +3,30 @@ import { GameModel } from './game/model';
 import { Input } from './game/input';
 import { ROUTE, districtAt } from './game/route';
 import { passengerKindLabel } from './game/passengers';
-import type { GameEvent, GameState, Passenger } from './game/types';
+import type {
+  GameEvent,
+  GameState,
+  Passenger,
+  PendingEvent,
+  RunOptions,
+  RunResult,
+} from './game/types';
+import {
+  ENDING_META,
+  UPGRADES,
+  buyUpgrade,
+  completeRun,
+  createShift,
+  nextRunLabel,
+  nextRunOptions,
+  nextRunSeed,
+  shiftResultPeople,
+  shiftTotals,
+  upgradeAvailable,
+  type EndingId,
+  type ShiftState,
+  type UpgradeId,
+} from './game/shift';
 import { Scene } from './render/scene';
 import {
   clamp,
@@ -33,7 +56,11 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-type ScreenName = 'loading' | 'menu' | 'game' | 'result';
+type ScreenName = 'loading' | 'menu' | 'game' | 'garage' | 'result';
+type RunMode = 'shift' | 'daily' | 'quick';
+type RunResultPeople = RunResult['people'];
+
+const TOTAL_RUNS = 3;
 
 export class App {
   private scene: Scene;
@@ -42,6 +69,9 @@ export class App {
   private audio = new AudioEngine();
   private save: SaveData;
   private screen: ScreenName = 'loading';
+  private mode: RunMode = 'shift';
+  private shift: ShiftState | null = null;
+  private quitRequested = false;
   private paused = false;
   private uiPaused = false;
   private resultTimer = 0;
@@ -75,6 +105,7 @@ export class App {
     progress: HTMLElement;
     dots: HTMLElement;
     district: HTMLElement;
+    reputation: HTMLElement;
   };
   private tutorialEl: HTMLElement;
   private salonButton: HTMLElement;
@@ -83,6 +114,20 @@ export class App {
   private radioText: HTMLElement;
   private toastsEl: HTMLElement;
   private comboEl: HTMLElement;
+  private eventEl: HTMLElement;
+  private eventTitle: HTMLElement;
+  private eventRadio: HTMLElement;
+  private eventPrompt: HTMLElement;
+  private eventChoices: HTMLElement;
+  private eventTimerFill: HTMLElement;
+  private eventSignature = '';
+  private garageTitle: HTMLElement;
+  private garageMeta: HTMLElement;
+  private garageMoney: HTMLElement;
+  private garageCondition: HTMLElement;
+  private garageReputation: HTMLElement;
+  private garageUpgrades: HTMLElement;
+  private garagePreview: HTMLElement;
   private locationEl: HTMLElement;
   private locationKicker: HTMLElement;
   private locationSub: HTMLElement;
@@ -105,6 +150,7 @@ export class App {
       loading: el('screen-loading'),
       menu: el('screen-menu'),
       game: el('screen-game'),
+      garage: el('screen-garage'),
       result: el('screen-result'),
     };
     this.hud = {
@@ -119,6 +165,7 @@ export class App {
       seats: el('hud-seats'),
       condition: el('hud-condition'),
       money: el('hud-money'),
+      reputation: el('hud-reputation'),
       progress: el('hud-progress-fill'),
       dots: el('hud-progress-dots'),
       district: el('hud-district'),
@@ -130,6 +177,19 @@ export class App {
     this.radioText = el('radio-text');
     this.toastsEl = el('toasts');
     this.comboEl = el('combo');
+    this.eventEl = el('event');
+    this.eventTitle = el('event-title');
+    this.eventRadio = el('event-radio');
+    this.eventPrompt = el('event-prompt');
+    this.eventChoices = el('event-choices');
+    this.eventTimerFill = el('event-timer-fill');
+    this.garageTitle = el('garage-title');
+    this.garageMeta = el('garage-meta');
+    this.garageMoney = el('garage-money');
+    this.garageCondition = el('garage-condition');
+    this.garageReputation = el('garage-reputation');
+    this.garageUpgrades = el('garage-upgrades');
+    this.garagePreview = el('garage-preview');
     this.locationEl = el('location');
     this.locationKicker = el('location-kicker');
     this.locationSub = el('location-sub');
@@ -140,10 +200,13 @@ export class App {
       sub: el('result-sub'),
       passengers: el('result-passengers'),
       money: el('result-money'),
+      moneyLabel: el('result-money-label'),
       condition: el('result-condition'),
+      reputation: el('result-reputation'),
       time: el('result-time'),
       stars: el('result-stars'),
       reason: el('result-reason'),
+      events: el('result-events'),
       stamp: el('result-stamp'),
       people: el('result-people'),
       share: el('btn-share'),
@@ -206,13 +269,15 @@ export class App {
   }
 
   private bindUi(): void {
-    el('btn-start').addEventListener('click', () => void this.startRun());
+    el('btn-start').addEventListener('click', () => void this.startRun('shift'));
     el('btn-daily').addEventListener('click', () => void this.startRun('daily'));
+    el('btn-quick').addEventListener('click', () => void this.startRun('quick'));
+    el('btn-drive').addEventListener('click', () => this.startNextShiftRun());
     el('btn-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-settings').addEventListener('click', () => this.openModal('modal-settings'));
     el('btn-about').addEventListener('click', () => this.openModal('modal-about'));
     el('btn-reset').addEventListener('click', () => {
-      if (!window.confirm('Сбросить личный рекорд? Это нельзя отменить.')) return;
+      if (!window.confirm('Сбросить рекорды, концовки и активную смену? Это нельзя отменить.')) return;
       this.save = resetSave();
       this.applySettings(false);
       this.updateSaveUi();
@@ -225,7 +290,13 @@ export class App {
     el('btn-resume').addEventListener('click', () => this.togglePause(false));
     el('btn-pause-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-quit').addEventListener('click', () => this.quitRun());
-    el('btn-again').addEventListener('click', () => void this.startRun(this.dailyRun ? 'daily' : 'normal'));
+    el('btn-again').addEventListener('click', () => {
+      if (this.mode === 'shift' && (!this.shift || this.shift.ended)) {
+        void this.startRun('shift');
+      } else {
+        void this.startRun(this.mode);
+      }
+    });
     el('btn-result-menu').addEventListener('click', () => this.goMenu());
     el('btn-share').addEventListener('click', () => void this.share());
     el('btn-fullscreen').addEventListener('click', () => void this.toggleFullscreen());
@@ -268,6 +339,13 @@ export class App {
       this.applySettings(true);
       writeSave(this.save);
     });
+    // Выбор в дорожном событии: кнопки создаются динамически.
+    this.eventChoices.addEventListener('click', (e) => {
+      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-choice]');
+      if (!target) return;
+      const index = Number(target.dataset.choice);
+      this.resolveEventChoice(index);
+    });
     document.querySelectorAll<HTMLElement>('[data-close]').forEach((b) => {
       b.addEventListener('click', () => this.closeModal(`modal-${b.dataset.close}`));
     });
@@ -299,10 +377,31 @@ export class App {
       if (e.key === 'Enter' && !e.repeat) {
         if (this.screen === 'menu' && !this.anyModalOpen()) {
           e.preventDefault();
-          void this.startRun();
+          void this.startRun('shift');
         } else if (this.screen === 'result' && !this.anyModalOpen()) {
           e.preventDefault();
-          void this.startRun();
+          if (this.mode === 'shift') void this.startRun('shift');
+          else void this.startRun(this.mode);
+        } else if (this.screen === 'garage' && !this.anyModalOpen()) {
+          e.preventDefault();
+          this.startNextShiftRun();
+        }
+      }
+      if (
+        this.screen === 'game' &&
+        this.model.state.pendingEvent &&
+        !this.paused &&
+        !this.anyModalOpen()
+      ) {
+        if (e.key === '1') {
+          e.preventDefault();
+          this.resolveEventChoice(0);
+          return;
+        }
+        if (e.key === '2') {
+          e.preventDefault();
+          this.resolveEventChoice(1);
+          return;
         }
       }
       if (e.key === 'Escape') {
@@ -500,12 +599,23 @@ export class App {
   }
 
   private updateSaveUi(): void {
+    const active = this.save.activeShift;
+    const resumable = Boolean(active && !active.ended && active.run < TOTAL_RUNS);
+    const label = document.querySelector<HTMLElement>('#btn-start span');
+    if (label) label.textContent = resumable ? 'Продолжить смену' : 'Начать смену';
     const best = document.getElementById('menu-best');
     if (!best) return;
+    const activeBit = resumable && active ? ` · смена ${active.run + 1}/3` : '';
+    if (this.save.bestShiftScore > 0) {
+      best.innerHTML =
+        `лучшая смена: <b>${this.save.bestShiftScore.toLocaleString('ru-RU')}</b>` +
+        ` · концовки ${this.save.endings.length}/4${activeBit}`;
+      return;
+    }
     best.innerHTML =
       this.save.bestScore > 0
-        ? `рекорд: <b>${this.save.bestScore.toLocaleString('ru-RU')}</b> · ${'★'.repeat(this.save.bestStars)}${'☆'.repeat(3 - this.save.bestStars)}`
-        : 'рекорд: —';
+        ? `рекорд: <b>${this.save.bestScore.toLocaleString('ru-RU')}</b> · ${'★'.repeat(this.save.bestStars)}${'☆'.repeat(3 - this.save.bestStars)}${activeBit}`
+        : `рекорд: —${activeBit}`;
   }
 
   private toggleSound(): void {
@@ -559,21 +669,47 @@ export class App {
     }
   }
 
-  private async startRun(mode: 'normal' | 'daily' = 'normal'): Promise<void> {
+  private async startRun(mode: RunMode = 'shift'): Promise<void> {
     if (this.screen === 'loading') return;
     void this.enterImmersive();
     this.closeAllModals();
     const urlSeed = Number(new URLSearchParams(window.location.search).get('seed')) || 0;
     const dailySeed = this.dailySeed();
-    const seed = urlSeed || (mode === 'daily' ? dailySeed : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
-    this.runSeed = seed >>> 0;
+    this.mode = mode;
     this.dailyRun = mode === 'daily' && !urlSeed;
-    this.model.reset(seed);
+
+    if (mode === 'shift') {
+      const active = this.save.activeShift;
+      const resumable = active && !active.ended && active.run < TOTAL_RUNS;
+      this.shift = resumable ? active : createShift(urlSeed || ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
+      this.launchRun(nextRunSeed(this.shift), nextRunOptions(this.shift), nextRunLabel(this.shift));
+      return;
+    }
+
+    this.shift = null;
+    const seed = urlSeed || (mode === 'daily' ? dailySeed : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
+    this.launchRun(seed, { events: true }, mode === 'daily' ? 'Рейс дня' : 'Один рейс');
+  }
+
+  private startNextShiftRun(): void {
+    if (this.screen === 'loading' || !this.shift || this.shift.ended) return;
+    this.closeAllModals();
+    this.launchRun(
+      nextRunSeed(this.shift),
+      nextRunOptions(this.shift),
+      nextRunLabel(this.shift),
+    );
+  }
+
+  private launchRun(seed: number, options: RunOptions, label: string): void {
+    this.runSeed = seed >>> 0;
+    this.model.reset(seed, options);
     this.model.start();
     this.scene.snow.reset();
     this.scene.effects.texts.length = 0;
     this.scene.effects.shards.length = 0;
     this.paused = false;
+    this.quitRequested = false;
     this.resultTimer = 0;
     this.resultShown = false;
     this.lastTutorialKey = '';
@@ -587,20 +723,35 @@ export class App {
     this.radioEl.classList.remove('is-on');
     this.radioEl.classList.remove('radio--passenger');
     this.comboEl.classList.remove('is-on');
+    this.eventEl.classList.remove('is-on');
+    this.eventSignature = '';
     this.showScreen('game');
     this.audio.setMode('game');
     this.audio.setDistrict('city');
     void this.audio.ensureMusic('bridge');
     void this.audio.ensureMusic('left');
+    void this.audio.ensureMusic('garage');
     void this.audio.unlock();
     this.audio.play('whoosh', { volume: 0.4 });
     this.updateHud();
     this.showLocation('ЛЮБИНСКИЙ ПРОСПЕКТ', 'исторический центр', 3.4);
-    this.showToast(
-      this.dailyRun ? 'Рейс дня. У всех сегодня те же пассажиры и дорога.' : 'Смена началась. Довезём всех.',
-      'good',
-    );
+    if (this.mode === 'shift' && this.shift) {
+      this.showToast(`Рейс ${this.shift.run + 1} из 3 · ${label}`, 'good');
+    } else if (this.dailyRun) {
+      this.showToast('Рейс дня. У всех сегодня те же пассажиры и дорога.', 'good');
+    } else {
+      this.showToast('Один рейс. Довезём всех.', 'good');
+    }
+    this.persistShift();
     el<HTMLButtonElement>('btn-again').blur();
+  }
+
+  /** Чекпоинт активной смены: старт рейса, автопарк, покупка. */
+  private persistShift(): void {
+    if (this.mode !== 'shift') return;
+    this.save.activeShift = this.shift && !this.shift.ended ? this.shift : null;
+    writeSave(this.save);
+    this.updateSaveUi();
   }
 
   private dailySeed(): number {
@@ -619,6 +770,7 @@ export class App {
     if (this.screen !== 'game') return;
     this.pauseModal.classList.remove('is-open');
     this.paused = false;
+    this.quitRequested = true;
     this.model.state.phase = 'failed';
     this.model.state.failure = 'Смена завершена досрочно';
     this.audio.setMode('result');
@@ -630,7 +782,12 @@ export class App {
     if (this.screen !== 'game') return;
     const next = force ?? !this.paused;
     if (next === this.paused) return;
-    if (this.model.state.phase !== 'driving' && this.model.state.phase !== 'boarding' && this.model.state.phase !== 'countdown') {
+    if (
+      this.model.state.phase !== 'driving' &&
+      this.model.state.phase !== 'boarding' &&
+      this.model.state.phase !== 'countdown' &&
+      this.model.state.phase !== 'event'
+    ) {
       return;
     }
     this.paused = next;
@@ -648,6 +805,7 @@ export class App {
     const now = performance.now();
     const dt = clamp((now - this.lastFrame) / 1000, 0, 0.05);
     this.lastFrame = now;
+    this.audio.tick();
     const state = this.model.state;
     if (this.screen === 'game') {
       if (!this.paused && !this.uiPaused) {
@@ -661,6 +819,7 @@ export class App {
         this.updateHud();
         this.updateTutorial();
         this.updateTimers(dt);
+        this.updateEventUi();
         if (state.phase === 'arrived' || state.phase === 'failed') {
           this.input.setEnabled(false);
           this.resultTimer += dt;
@@ -716,7 +875,7 @@ export class App {
         }
         case 'board': {
           this.audio.play('door', { volume: 0.55, pan: 0.2 });
-          window.setTimeout(() => this.audio.play('coin', { volume: 0.42, pan: 0.25 }), 420);
+          window.setTimeout(() => this.audio.play('coin', { volume: 0.28, pan: 0.25 }), 420);
           this.buzz(ev.perfect ? [10, 40, 18] : 12);
           if (ev.dropped > 0) {
             this.scene.effects.text(px, py - 116, `−${ev.dropped}`, '#7fd6a8', 26);
@@ -732,7 +891,7 @@ export class App {
           break;
         }
         case 'complaint': {
-          this.audio.play('bell', { volume: 0.3, rate: 0.68 });
+          this.audio.play('bell', { volume: 0.2, rate: 0.68 });
           this.showToast(`${ev.passenger.name} не доехал(а): жалоба`, 'bad');
           this.buzz([16, 50, 16]);
           break;
@@ -743,15 +902,62 @@ export class App {
           break;
         }
         case 'requestDone': {
-          this.audio.play('coin', { volume: 0.5, pan: 0.2 });
+          this.audio.play('coin', { volume: 0.32, pan: 0.2 });
           this.scene.effects.text(px, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 27);
           this.showToast(`${ev.request.passengerName}: спасибо, с меня пирожок`, 'good');
           this.buzz([8, 30, 8]);
           break;
         }
         case 'requestFailed': {
-          this.audio.play('bell', { volume: 0.28, rate: 0.62 });
+          this.audio.play('bell', { volume: 0.18, rate: 0.62 });
           this.showToast(`${ev.request.passengerName} не дождался ларька`, 'bad');
+          break;
+        }
+        case 'event': {
+          this.input.clear();
+          this.audio.play('radio', { volume: 0.24, pan: -0.15 });
+          this.buzz([18, 60, 18]);
+          this.renderEventCard(ev.event);
+          break;
+        }
+        case 'eventResult': {
+          this.hideEventCard();
+          const effect = ev.effect;
+          if (effect.tone === 'good') {
+            this.audio.play('coin', { volume: 0.3, pan: 0.15 });
+            this.showToast(effect.text, 'good');
+            this.buzz([8, 30, 8]);
+          } else if (effect.tone === 'bad') {
+            this.audio.play('bell', { volume: 0.22, rate: 0.68 });
+            this.showToast(effect.text, 'bad');
+            this.buzz([16, 50, 16]);
+          } else {
+            this.audio.play('click', { volume: 0.32 });
+            this.showToast(effect.text, '');
+          }
+          const bits: string[] = [];
+          if (effect.time) bits.push(`${effect.time > 0 ? '+' : ''}${effect.time} с`);
+          if (effect.money) bits.push(`${effect.money > 0 ? '+' : ''}${effect.money} ₽`);
+          if (effect.condition) bits.push(`кузов ${effect.condition > 0 ? '+' : ''}${effect.condition}`);
+          if (effect.reputation) bits.push(`репутация ${effect.reputation > 0 ? '+' : ''}${effect.reputation}`);
+          if (bits.length > 0) {
+            this.scene.effects.text(
+              px,
+              py - 120,
+              bits.join(' · '),
+              effect.tone === 'bad' ? '#ff7055' : '#f5c451',
+              24,
+            );
+          }
+          break;
+        }
+        case 'reputation': {
+          if (Math.abs(ev.amount) >= 3) {
+            this.showToast(
+              `Репутация ${ev.amount > 0 ? '+' : ''}${ev.amount}: ${ev.reason}`,
+              ev.amount > 0 ? 'good' : 'bad',
+            );
+          }
           break;
         }
         case 'tip': {
@@ -759,7 +965,7 @@ export class App {
           break;
         }
         case 'miss': {
-          this.audio.play('bell', { volume: 0.35, rate: 0.72 });
+          this.audio.play('bell', { volume: 0.22, rate: 0.72 });
           this.scene.effects.text(px, py - 70, 'ПРОПУСК', '#ff7055', 24);
           this.showToast('Остановка пропущена', 'bad');
           break;
@@ -769,7 +975,7 @@ export class App {
           break;
         }
         case 'combo': {
-          this.audio.play('star', { volume: 0.2, rate: 1.15 });
+          this.audio.play('star', { volume: 0.12, rate: 1.15 });
           this.showToast(`Чистая езда ×${ev.level}`, 'good');
           break;
         }
@@ -797,6 +1003,65 @@ export class App {
           break;
       }
     }
+  }
+
+  /** Карточка дорожного события: два варианта и таймер до авто-решения. */
+  private renderEventCard(pending: PendingEvent): void {
+    this.eventSignature = pending.defId;
+    this.eventTitle.textContent = pending.title;
+    this.eventRadio.textContent = `«${pending.radio}»`;
+    this.eventPrompt.textContent = pending.prompt;
+    this.eventChoices.replaceChildren();
+    pending.choices.forEach((choice, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'event__choice';
+      button.dataset.choice = String(index);
+      const key = document.createElement('kbd');
+      key.textContent = String(index + 1);
+      const copy = document.createElement('span');
+      const label = document.createElement('b');
+      label.textContent = choice.label;
+      const hint = document.createElement('em');
+      hint.textContent = choice.hint;
+      copy.append(label, hint);
+      button.append(key, copy);
+      this.eventChoices.appendChild(button);
+    });
+    this.eventEl.classList.add('is-on');
+    this.eventTimerFill.style.width = '100%';
+    this.eventChoices.querySelector<HTMLButtonElement>('[data-choice="0"]')?.focus({
+      preventScroll: true,
+    });
+  }
+
+  private hideEventCard(): void {
+    this.eventSignature = '';
+    this.eventEl.classList.remove('is-on');
+  }
+
+  private updateEventUi(): void {
+    const pending = this.model.state.pendingEvent;
+    if (!pending) {
+      if (this.eventSignature) this.hideEventCard();
+      return;
+    }
+    if (this.eventSignature !== pending.defId) this.renderEventCard(pending);
+    const left = clamp(1 - pending.t / Math.max(0.001, pending.duration), 0, 1);
+    this.eventTimerFill.style.width = `${left * 100}%`;
+    this.eventTimerFill.style.background = left < 0.3 ? 'var(--red)' : 'var(--yellow)';
+  }
+
+  private resolveEventChoice(index: number): void {
+    if (this.screen !== 'game' || this.paused) return;
+    const pending = this.model.state.pendingEvent;
+    if (!pending) return;
+    this.audio.play('click', { volume: 0.28 });
+    const events = this.model.resolveEvent(index);
+    this.handleEvents(events);
+    this.hideEventCard();
+    this.input.clear();
+    this.updateHud();
   }
 
   private announceBoard(ev: Extract<GameEvent, { type: 'board' }>): void {
@@ -833,7 +1098,7 @@ export class App {
     this.hud.speedoValue.textContent = String(kmh);
     this.hud.speedoValue.style.color = s.speed <= 30 ? 'var(--teal)' : 'var(--paper)';
     this.hud.speedoFill.style.strokeDasharray = `${clamp(kmh / 90, 0, 1) * 75} 100`;
-    this.hud.timerFill.style.width = `${clamp((s.timeLeft / ROUTE.duration) * 100, 0, 100)}%`;
+    this.hud.timerFill.style.width = `${clamp((s.timeLeft / this.model.runDuration) * 100, 0, 100)}%`;
     this.hud.timerFill.style.background = s.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.hud.seats.textContent = `${s.onboard}/${ROUTE.capacity}`;
     this.salonButton.classList.toggle('is-highlight', s.tutorial === 3 && !s.tutorialDone);
@@ -845,6 +1110,8 @@ export class App {
     this.hud.condition.textContent = String(Math.round(s.condition));
     this.hud.condition.style.color = s.condition < 35 ? 'var(--red-2)' : '';
     this.hud.money.textContent = Math.round(s.money).toLocaleString('ru-RU');
+    this.hud.reputation.textContent = String(Math.round(s.reputation));
+    this.hud.reputation.style.color = s.reputation < 40 ? 'var(--red-2)' : '';
     this.hud.progress.style.width = `${clamp((s.z / ROUTE.finalAt) * 100, 0, 100)}%`;
     this.hud.district.textContent = districtAt(s.z).name;
     if (s.combo > 1) {
@@ -876,7 +1143,7 @@ export class App {
 
   private updateTutorial(): void {
     const s = this.model.state;
-    if (s.tutorialDone || s.phase === 'arrived' || s.phase === 'failed') {
+    if (s.tutorialDone || s.phase === 'arrived' || s.phase === 'failed' || s.phase === 'event') {
       this.setTutorialVisible(false);
       this.tutorialEl.innerHTML = '';
       this.lastTutorialKey = 'off';
@@ -963,7 +1230,7 @@ export class App {
     this.radioText.textContent = text;
     this.radioEl.classList.add('is-on');
     this.radioTimer = 7;
-    this.audio.play('radio', { volume: 0.35, pan: -0.1 });
+    this.audio.play('radio', { volume: 0.2, pan: -0.1 });
   }
 
   private showPassenger(name: string, text: string): void {
@@ -980,7 +1247,7 @@ export class App {
     toast.className = `toast${kind ? ` toast--${kind}` : ''}`;
     toast.textContent = text;
     this.toastsEl.appendChild(toast);
-    while (this.toastsEl.children.length > 4) {
+    while (this.toastsEl.children.length > (this.isTouch() ? 3 : 4)) {
       this.toastsEl.firstElementChild?.remove();
     }
     const id = window.setTimeout(() => {
@@ -991,59 +1258,259 @@ export class App {
     this.toastTimeouts.add(id);
   }
 
+  /** Автопарк между рейсами: ремонт, шины, термос и чистый салон. */
+  private showGarage(): void {
+    if (!this.shift || this.shift.ended) return;
+    this.renderGarage();
+    this.persistShift();
+    this.showScreen('garage');
+    this.screens.garage.scrollTop = 0;
+    this.audio.setMode('menu');
+    this.audio.setDistrict('garage');
+    this.audio.play('click', { volume: 0.35 });
+  }
+
+  private renderGarage(): void {
+    const shift = this.shift;
+    if (!shift) return;
+    const totals = shiftTotals(shift);
+    const last = shift.results[shift.results.length - 1];
+    const towed = Boolean(last && !last.win);
+    this.garageTitle.textContent = towed
+      ? `Эвакуатор · после рейса ${shift.run} из 3`
+      : `После рейса ${shift.run} из 3`;
+    this.garageMeta.textContent =
+      `Заработано ${formatMoney(totals.earned)} · довезено ${totals.delivered} · ` +
+      `идеальных остановок ${totals.perfectStops}` +
+      (towed ? ' · один рейс сорван, но смена продолжается' : '');
+    this.garageMoney.textContent = `${Math.round(shift.money).toLocaleString('ru-RU')} ₽`;
+    this.garageCondition.textContent = `${Math.round(shift.condition)}%`;
+    this.garageReputation.textContent = String(Math.round(shift.reputation));
+    this.garageUpgrades.replaceChildren();
+
+    for (const def of UPGRADES) {
+      // Долг показываем только когда он реально нужен и ещё не взят.
+      if (def.id === 'debt' && !shift.upgrades.includes('debt') && !upgradeAvailable(shift, def.id)) {
+        continue;
+      }
+      const owned = !upgradeAvailable(shift, def.id);
+      const affordable = shift.money >= def.cost;
+      const card = document.createElement('article');
+      card.className = 'upgrade';
+      if (owned) card.classList.add('is-owned');
+      else if (!affordable) card.classList.add('is-locked');
+
+      const icon = document.createElement('span');
+      icon.className = 'upgrade__icon';
+      icon.textContent = def.icon;
+      icon.setAttribute('aria-hidden', 'true');
+      const copy = document.createElement('div');
+      copy.className = 'upgrade__copy';
+      const name = document.createElement('h3');
+      name.textContent = def.name;
+      const desc = document.createElement('p');
+      desc.textContent = def.desc;
+      copy.append(name, desc);
+      const buy = document.createElement('button');
+      buy.type = 'button';
+      buy.className = 'upgrade__buy';
+      buy.disabled = owned || !affordable || shift.purchasedThisGarage;
+      buy.textContent = owned
+        ? 'Уже стоит'
+        : shift.purchasedThisGarage
+          ? 'Решение принято'
+          : affordable
+            ? `Купить · ${def.cost} ₽`
+            : `Нужно ${def.cost} ₽`;
+      buy.addEventListener('click', () => {
+        if (!this.shift) return;
+        const next = buyUpgrade(this.shift, def.id);
+        if (!next) return;
+        this.shift = next;
+        this.persistShift();
+        this.audio.play('coin', { volume: 0.34, pan: 0.1 });
+        this.renderGarage();
+      });
+      card.append(icon, copy, buy);
+      this.garageUpgrades.appendChild(card);
+    }
+
+    this.garagePreview.textContent =
+      `${nextRunLabel(shift)} · состояние ${Math.round(shift.condition)}% · ` +
+      `репутация ${Math.round(shift.reputation)} · ${plural(TOTAL_RUNS - shift.run, ['рейс', 'рейса', 'рейсов'])} впереди` +
+      (shift.purchasedThisGarage ? ' · заезд закрыт' : ' · одно решение за заезд');
+  }
+
   private showResult(): void {
     if (this.resultShown) return;
     this.resultShown = true;
     const res = this.model.getResult();
+    const isShift = this.mode === 'shift' && Boolean(this.shift);
+    let shiftEnding: EndingId | null = null;
+    let totals: ReturnType<typeof shiftTotals> | null = null;
+
+    if (isShift && this.shift) {
+      if (this.quitRequested) {
+        // «Завершить смену» в паузе закрывает весь вечер, а не один рейс.
+        this.shift = { ...this.shift, ended: true, ending: 'failed' };
+      } else {
+        this.shift = completeRun(this.shift, res);
+      }
+      if (!this.shift.ended) {
+        this.showGarage();
+        return;
+      }
+      shiftEnding = this.shift.ending ?? 'survivor';
+      totals = shiftTotals(this.shift);
+    }
+
     const prevBest = this.save.bestScore;
-    this.save.runs += 1;
-    let newRecord = false;
-    if (res.win) {
-      this.save.completed = true;
-      newRecord = res.score > prevBest;
-      this.save.bestScore = Math.max(this.save.bestScore, res.score);
-      this.save.bestStars = Math.max(this.save.bestStars, res.stars);
-      this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
-      this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
+    const prevShiftBest = this.save.bestShiftScore;
+    if (isShift && this.shift && totals && shiftEnding) {
+      this.save.activeShift = null;
+      this.save.shifts += 1;
+      if (shiftEnding !== 'failed') {
+        this.save.bestShiftScore = Math.max(this.save.bestShiftScore, totals.score);
+        this.save.bestShiftStars = Math.max(this.save.bestShiftStars, totals.stars);
+        this.save.completed = true;
+      }
+      if (!this.save.endings.includes(shiftEnding)) this.save.endings.push(shiftEnding);
+      this.save.runs += this.shift.run;
+      // Личный рекорд рейса тоже обновляем — по последнему рейсу.
+      if (res.win) {
+        this.save.bestScore = Math.max(this.save.bestScore, res.score);
+        this.save.bestStars = Math.max(this.save.bestStars, res.stars);
+        this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
+        this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
+      }
+    } else {
+      this.save.runs += 1;
+      if (res.win) {
+        this.save.completed = true;
+        this.save.bestScore = Math.max(this.save.bestScore, res.score);
+        this.save.bestStars = Math.max(this.save.bestStars, res.stars);
+        this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
+        this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
+      }
     }
     writeSave(this.save);
     this.updateSaveUi();
 
+    let newRecord = false;
     let kicker = this.dailyRun ? 'РЕЙС ДНЯ ЗАКРЫТ' : 'СМЕНА ЗАКРЫТА';
     let headline = 'Водитель 347-го довёз город';
     let sub = 'Пассажиры расходятся по домам. Диспетчер ставит чайник.';
-    if (!res.win) {
-      kicker = this.dailyRun ? 'РЕЙС ДНЯ СОРВАН' : 'СМЕНА СОРВАНА';
-      headline = 'Смена, которую лучше забыть';
-      sub = res.reason ?? 'Что-то пошло не так.';
-    } else if (res.stars === 3) {
-      headline = 'Водитель 347-го вошёл в историю Омска';
-      sub = 'Идеальная смена: маршрутка цела, пассажиры доставлены, чай ещё горячий.';
-    } else if (res.stars === 2) {
-      headline = 'Весь город говорит о 347-м';
-      sub = res.complaints > 0
-        ? 'Рейс доведён до конца, но не все вышли там, где просили.'
-        : 'Пара ям и снег на крыше, но рейс доведён до конца.';
+    let stampText = 'ЛИЧНЫЙ РЕКОРД';
+    let stampOn = false;
+
+    if (isShift && totals && shiftEnding) {
+      const meta = ENDING_META[shiftEnding];
+      kicker = meta.kicker;
+      headline = meta.title;
+      sub = shiftEnding === 'failed' && res.reason ? res.reason : meta.text;
+      stampText = meta.stamp;
+      stampOn = shiftEnding !== 'failed';
+      newRecord = shiftEnding !== 'failed' && totals.score > prevShiftBest;
+      if (newRecord) stampText = 'ЛУЧШАЯ СМЕНА';
+      this.resultEls.passengers.textContent = `${totals.delivered}`;
+      this.resultEls.money.textContent = formatMoney(totals.wallet);
+      this.resultEls.moneyLabel.textContent = 'кошелёк';
+      this.resultEls.condition.textContent = `${totals.condition}%`;
+      this.resultEls.reputation.textContent = `${totals.reputation}`;
+      this.resultEls.time.textContent = formatTime(totals.runTime);
+      this.setStars(totals.stars);
+      this.renderPeople(shiftResultPeople(this.shift!, 3), totals.delivered > 0);
+      const complaintBit = totals.complaints > 0
+        ? ` · ${totals.complaints} ${plural(totals.complaints, ['жалоба', 'жалобы', 'жалоб'])}`
+        : ' · без жалоб';
+      this.resultEls.reason.textContent =
+        `${this.shift!.run} ${plural(this.shift!.run, ['рейс', 'рейса', 'рейсов'])} · ` +
+        `${totals.delivered} ${plural(totals.delivered, ['пассажир', 'пассажира', 'пассажиров'])} · ` +
+        `${totals.perfectStops} ${plural(totals.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}` +
+        `${complaintBit} · рейтинг ${totals.score}`;
+      const decisions = this.shift!.results.flatMap((r) => r.events.map((e) => e.label));
+      this.resultEls.events.textContent = decisions.length > 0
+        ? `Решения в пути: ${decisions.slice(-4).join(' · ')}.`
+        : 'В пути обошлось без происшествий.';
     } else {
-      headline = '347-й доехал. Не без приключений';
-      sub = res.complaints > 0
-        ? 'Конечная есть. Жалобы в диспетчерской уже лежат.'
-        : 'Конечная есть. Осталось выспаться и подкрасить бампер.';
+      newRecord = res.win && res.score > prevBest;
+      this.resultEls.passengers.textContent = `${res.delivered}`;
+      this.resultEls.money.textContent = formatMoney(res.money);
+      this.resultEls.moneyLabel.textContent = 'выручка';
+      this.resultEls.condition.textContent = `${res.condition}%`;
+      this.resultEls.reputation.textContent = `${res.reputation}`;
+      this.resultEls.time.textContent = formatTime(res.runTime);
+      this.setStars(res.stars);
+      this.renderPeople(res.people.slice(0, 3), res.win);
+      const missed = res.stopsMissed;
+      const complaintBit = res.complaints > 0
+        ? ` · ${res.complaints} ${plural(res.complaints, ['жалоба', 'жалобы', 'жалоб'])}`
+        : '';
+      const leftBit = res.leftBehind > 0
+        ? ` · ${res.leftBehind} ${plural(res.leftBehind, ['остался на остановке', 'остались на остановке', 'остались на остановке'])}`
+        : '';
+      const requestBit = res.requestsServed > 0
+        ? ' · остановил у ларька'
+        : res.requestsFailed > 0
+          ? ' · ларёк не дождался'
+          : '';
+      this.resultEls.reason.textContent = res.win
+        ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''}${complaintBit}${leftBit}${requestBit} · репутация ${res.reputation} · рейтинг ${res.score}`
+        : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} · рейтинг ${res.score}`;
+      const decisions = res.events.map((e) => e.label);
+      this.resultEls.events.textContent = decisions.length > 0
+        ? `Решения в пути: ${decisions.slice(0, 4).join(' · ')}.`
+        : 'В пути обошлось без происшествий.';
+      if (!res.win) {
+        kicker = this.dailyRun ? 'РЕЙС ДНЯ СОРВАН' : 'СМЕНА СОРВАНА';
+        headline = 'Смена, которую лучше забыть';
+        sub = res.reason ?? 'Что-то пошло не так.';
+      } else if (res.stars === 3) {
+        headline = 'Водитель 347-го вошёл в историю Омска';
+        sub = 'Идеальная смена: маршрутка цела, пассажиры доставлены, чай ещё горячий.';
+      } else if (res.stars === 2) {
+        headline = 'Весь город говорит о 347-м';
+        sub = res.complaints > 0
+          ? 'Рейс доведён до конца, но не все вышли там, где просили.'
+          : 'Пара ям и снег на крыше, но рейс доведён до конца.';
+      } else {
+        headline = '347-й доехал. Не без приключений';
+        sub = res.complaints > 0
+          ? 'Конечная есть. Жалобы в диспетчерской уже лежат.'
+          : 'Конечная есть. Осталось выспаться и подкрасить бампер.';
+      }
+      stampText = 'ЛИЧНЫЙ РЕКОРД';
+      stampOn = newRecord;
     }
+
     this.resultEls.kicker.textContent = kicker;
     this.resultEls.headline.textContent = headline;
     this.resultEls.sub.textContent = sub;
-    this.resultEls.passengers.textContent = `${res.delivered}`;
-    this.resultEls.money.textContent = formatMoney(res.money);
-    this.resultEls.condition.textContent = `${res.condition}%`;
-    this.resultEls.time.textContent = formatTime(res.runTime);
+    this.resultEls.stamp.classList.toggle('is-on', stampOn);
+    this.resultEls.stamp.textContent = stampText;
+    this.resultEls.share.textContent = 'Поделиться';
+    this.showScreen('result');
+    this.screens.result.scrollTop = 0;
+    this.audio.setMode('result');
+    this.audio.setDistrict('garage');
+    this.audio.play(res.win || (totals && shiftEnding !== 'failed') ? 'star' : 'fail', {
+      volume: 0.32,
+    });
+    window.setTimeout(() => {
+      if (this.screen === 'result') el<HTMLButtonElement>('btn-again').focus({ preventScroll: true });
+    }, 450);
+  }
+
+  private setStars(value: number): void {
     const stars = this.resultEls.stars.children;
     for (let i = 0; i < stars.length; i += 1) {
-      (stars[i] as HTMLElement).classList.toggle('is-on', i < res.stars);
+      (stars[i] as HTMLElement).classList.toggle('is-on', i < value);
     }
+  }
+
+  private renderPeople(people: RunResultPeople, win: boolean): void {
     this.resultEls.people.replaceChildren();
-    const faces = res.people.slice(0, 3);
-    for (const person of faces) {
+    for (const person of people) {
       const row = document.createElement('div');
       row.className = 'paper__person';
       const name = document.createElement('b');
@@ -1053,47 +1520,27 @@ export class App {
       row.append(name, story);
       this.resultEls.people.appendChild(row);
     }
-    if (faces.length === 0) {
+    if (people.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'paper__person paper__person--empty';
-      empty.textContent = res.win ? 'В этот раз никто не доехал до своей остановки.' : 'Салон опустел раньше конечной.';
+      empty.textContent = win ? 'В этот раз никто не доехал до своей остановки.' : 'Салон опустел раньше конечной.';
       this.resultEls.people.appendChild(empty);
     }
-    const missed = res.stopsMissed;
-    const complaintBit = res.complaints > 0
-      ? ` · ${res.complaints} ${plural(res.complaints, ['жалоба', 'жалобы', 'жалоб'])}`
-      : '';
-    const leftBit = res.leftBehind > 0
-      ? ` · ${res.leftBehind} ${plural(res.leftBehind, ['остался на остановке', 'остались на остановке', 'остались на остановке'])}`
-      : '';
-    const requestBit = res.requestsServed > 0
-      ? ' · остановил у ларька'
-      : res.requestsFailed > 0
-        ? ' · ларёк не дождался'
-        : '';
-    this.resultEls.reason.textContent = res.win
-      ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''}${complaintBit}${leftBit}${requestBit} · рейтинг ${res.score}`
-      : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} · рейтинг ${res.score}`;
-    this.resultEls.stamp.classList.toggle('is-on', newRecord);
-    if (newRecord) this.resultEls.stamp.textContent = 'ЛИЧНЫЙ РЕКОРД';
-    this.resultEls.share.textContent = 'Поделиться';
-    this.showScreen('result');
-    this.screens.result.scrollTop = 0;
-    this.audio.setMode('result');
-    this.audio.setDistrict('city');
-    this.audio.play(res.win ? 'star' : 'fail', { volume: 0.45 });
-    window.setTimeout(() => {
-      if (this.screen === 'result') el<HTMLButtonElement>('btn-again').focus({ preventScroll: true });
-    }, 450);
   }
 
   private async share(): Promise<void> {
     const res = this.model.getResult();
     const canonical = 'https://vnrbchnk-lang.github.io/GameJam-Hoopers/';
+    const shareSeed = this.shift?.seed ?? this.runSeed;
     const seedUrl = window.location.protocol === 'file:'
-      ? `${canonical}?seed=${this.runSeed}`
-      : `${window.location.origin}${window.location.pathname}?seed=${this.runSeed}`;
-    const text = `«ОМСК 347» — ${res.win ? 'смена закрыта' : 'смена сорвана'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск`;
+      ? `${canonical}?seed=${shareSeed}`
+      : `${window.location.origin}${window.location.pathname}?seed=${shareSeed}`;
+    let text = `«ОМСК 347» — ${res.win ? 'смена закрыта' : 'смена сорвана'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск`;
+    if (this.mode === 'shift' && this.shift?.ended && this.shift.ending) {
+      const totals = shiftTotals(this.shift);
+      const meta = ENDING_META[this.shift.ending];
+      text = `«ОМСК 347» — ${meta.title}. ${totals.delivered} пассажиров за 3 рейса, ${totals.stars}★, ${totals.score} очков. #GameJam2026 #Омск`;
+    }
     this.resultEls.share.textContent = 'Поделиться';
     if (navigator.share) {
       try {
@@ -1120,6 +1567,7 @@ export class App {
   private goMenu(): void {
     this.pauseModal.classList.remove('is-open');
     this.paused = false;
+    this.shift = null;
     this.input.setEnabled(false);
     this.showScreen('menu');
     this.audio.setMode('menu');
@@ -1162,7 +1610,9 @@ export class App {
     scene: Scene;
     app: App;
     readonly state: GameState;
-    start: () => Promise<void>;
+    readonly shift: ShiftState | null;
+    start: (mode?: RunMode) => Promise<void>;
+    resolveEvent: (index: number) => void;
     result: () => void;
   } {
     const app = this;
@@ -1173,7 +1623,11 @@ export class App {
       get state() {
         return app.model.state;
       },
-      start: () => this.startRun(),
+      get shift() {
+        return app.shift;
+      },
+      start: (mode: RunMode = 'shift') => this.startRun(mode),
+      resolveEvent: (index: number) => this.resolveEventChoice(index),
       result: () => this.showResult(),
     };
   }

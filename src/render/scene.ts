@@ -30,6 +30,8 @@ import {
 import { drawTrafficCar, drawVan } from './vehicles';
 import { drawStopBack, drawStopBay, drawStopPeople } from './people';
 import { drawSidewalkProps } from './props';
+import { drawEventProp } from './events';
+import { SIDE_EVENTS } from '../game/events';
 
 /**
  * Боковая сцена первого релиза: маршрутка слева, три полосы уходят
@@ -199,6 +201,14 @@ export class Scene {
     });
     this.drawHeadlight(state, playerX);
     if (state.sideRequest) this.drawSidePocket(ctx, state.sideRequest.z, state.z, playerX);
+
+    // Дорожные события: трамвай, ограждения, эвакуатор, светофор, ветер.
+    for (const def of SIDE_EVENTS) {
+      if (state.doneEvents.includes(def.id)) continue;
+      const x = playerX + (def.at - state.z) * S;
+      if (x < -900 * S || x > w + 900 * S) continue;
+      drawEventProp(ctx, def, x, state, pal, this.time, S);
+    }
 
     // Жёлтые карманы остановок — под машинами.
     for (let i = 0; i < ROUTE.stops.length; i += 1) {

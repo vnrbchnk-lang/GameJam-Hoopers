@@ -51,9 +51,16 @@ async function run(name, browserType, viewport, options = {}) {
     await page.waitForTimeout(700);
     const started = await page.evaluate(() => {
       const s = window.__OMSK__.model.state;
-      return { phase: s.phase, z: s.z, screen: document.getElementById('screen-game').className };
+      const shift = window.__OMSK__.shift;
+      return {
+        phase: s.phase,
+        z: s.z,
+        screen: document.getElementById('screen-game').className,
+        shiftRun: shift?.run,
+      };
     });
     if (started.phase !== 'driving' && started.phase !== 'countdown') throw new Error('игра не стартовала');
+    if (started.shiftRun !== 0) throw new Error('мета-смена не создалась');
 
     await page.evaluate(() => {
       const s = window.__OMSK__.model.state;
@@ -70,6 +77,37 @@ async function run(name, browserType, viewport, options = {}) {
       return { onboard: s.onboard, served: s.served[0], phase: s.phase };
     });
     if (!boarded.served || boarded.onboard <= 0) throw new Error('посадка не сработала');
+
+    // Событие: подъезжаем к трамваю, карточка должна остановить рейс.
+    await page.evaluate(() => {
+      const s = window.__OMSK__.model.state;
+      s.z = 24_000;
+      s.speed = 50;
+      s.lane = 1;
+      s.laneFloat = 1;
+      s.laneTarget = 1;
+      s.tutorialDone = true;
+      s.traffic = [];
+      s.hazards = [];
+    });
+    await page.waitForTimeout(220);
+    const eventOpen = await page.evaluate(() => ({
+      open: document.getElementById('event').classList.contains('is-on'),
+      id: window.__OMSK__.model.state.pendingEvent?.defId,
+      phase: window.__OMSK__.model.state.phase,
+      choices: document.querySelectorAll('#event-choices .event__choice').length,
+    }));
+    if (!eventOpen.open || eventOpen.id !== 'tram' || eventOpen.choices !== 2) {
+      throw new Error('дорожное событие не открылось');
+    }
+    await page.click('#event-choices [data-choice="0"]');
+    await page.waitForTimeout(250);
+    const eventClosed = await page.evaluate(() => ({
+      pending: window.__OMSK__.model.state.pendingEvent,
+      done: window.__OMSK__.model.state.doneEvents.includes('tram'),
+      phase: window.__OMSK__.model.state.phase,
+    }));
+    if (eventClosed.pending || !eventClosed.done) throw new Error('выбор в событии не применился');
 
     await page.click('#btn-salon');
     await page.waitForTimeout(250);
@@ -114,34 +152,90 @@ async function run(name, browserType, viewport, options = {}) {
     await page.click('#btn-resume');
     await page.waitForTimeout(250);
 
-    await page.evaluate(() => {
-      const app = window.__OMSK__;
-      const s = app.model.state;
-      s.phase = 'arrived';
-      s.delivered = 22;
-      s.totalWaiting = 24;
-      s.money = 2140;
-      s.condition = 78;
-      s.timeLeft = 72;
-      s.runTime = 252;
-      s.stopsServed = 6;
-      s.perfectStops = 4;
-      s.stopsMissed = 0;
-      s.complaintList = [];
-      s.leftBehind = 0;
-      s.onboard = 0;
-      s.onboardList = [];
-      s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
-      app.result();
-    });
-    await page.waitForTimeout(600);
+    const finishRun = async () => {
+      await page.evaluate(() => {
+        const app = window.__OMSK__;
+        const s = app.model.state;
+        s.phase = 'arrived';
+        s.delivered = 22;
+        s.totalWaiting = 24;
+        s.money = 2140;
+        s.condition = 78;
+        s.reputation = 70;
+        s.timeLeft = 72;
+        s.runTime = 252;
+        s.stopsServed = 6;
+        s.perfectStops = 4;
+        s.stopsMissed = 0;
+        s.complaintList = [];
+        s.leftBehind = 0;
+        s.onboard = 0;
+        s.onboardList = [];
+        s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
+        app.result();
+      });
+      await page.waitForTimeout(650);
+    };
+
+    // Рейс 1 → автопарк. Покупаем ремонт и выезжаем во второй рейс.
+    await finishRun();
+    const garage1 = await page.evaluate(() => ({
+      active: document.getElementById('screen-garage').classList.contains('is-active'),
+      upgrades: document.querySelectorAll('#garage-upgrades .upgrade').length,
+      run: window.__OMSK__.shift?.run,
+      money: window.__OMSK__.shift?.money,
+    }));
+    if (!garage1.active || garage1.upgrades < 4) throw new Error('автопарк не открылся');
+    if (garage1.run !== 1) throw new Error('смена не учла первый рейс');
+    await page.click('#garage-upgrades .upgrade__buy:not([disabled])');
+    await page.waitForTimeout(250);
+    const repaired = await page.evaluate(() => window.__OMSK__.shift?.condition);
+    if (typeof repaired !== 'number' || repaired < 78) throw new Error('покупка в автопарке не применилась');
+
+    // Перезагрузка: активная смена и покупка должны пережить reload.
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
+    const resume = await page.evaluate(() => ({
+      label: document.querySelector('#btn-start span')?.textContent,
+      run: window.__OMSK__.shift?.run ?? null,
+      saved: JSON.parse(localStorage.getItem('omsk347.save.v3') ?? '{}').activeShift?.run ?? null,
+    }));
+    if (resume.label !== 'Продолжить смену' || resume.saved !== 1) {
+      throw new Error('активная смена не восстановилась');
+    }
+    await page.click('#btn-start');
+    await page.waitForTimeout(900);
+    const secondRun = await page.evaluate(() => ({
+      screen: document.getElementById('screen-game').classList.contains('is-active'),
+      run: window.__OMSK__.shift?.run,
+      phase: window.__OMSK__.model.state.phase,
+      condition: window.__OMSK__.shift?.condition,
+    }));
+    if (!secondRun.screen || secondRun.run !== 1) throw new Error('второй рейс не стартовал');
+
+    // Рейс 2 → автопарк.
+    await finishRun();
+    const garage2 = await page.evaluate(() => ({
+      active: document.getElementById('screen-garage').classList.contains('is-active'),
+      run: window.__OMSK__.shift?.run,
+    }));
+    if (!garage2.active || garage2.run !== 2) throw new Error('второй рейс не закрылся');
+    await page.click('#btn-drive');
+    await page.waitForTimeout(800);
+
+    // Рейс 3 → финальная газета и концовка.
+    await finishRun();
     const result = await page.evaluate(() => ({
       active: document.getElementById('screen-result').classList.contains('is-active'),
       stars: [...document.querySelectorAll('#result-stars i')].filter((e) => e.classList.contains('is-on')).length,
       people: document.querySelectorAll('#result-people .paper__person').length,
+      ended: window.__OMSK__.shift?.ended,
+      ending: window.__OMSK__.shift?.ending,
+      runs: window.__OMSK__.shift?.run,
     }));
     if (!result.active || result.stars < 1) throw new Error('итоговый экран не открылся');
     if (result.people < 1) throw new Error('истории пассажиров не попали в газету');
+    if (!result.ended || result.runs !== 3) throw new Error('смена не завершилась после трёх рейсов');
 
     const fps = await page.evaluate(
       () =>

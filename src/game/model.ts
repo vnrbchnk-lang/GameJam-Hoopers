@@ -1,9 +1,14 @@
 import { ROUTE, districtAt } from './route';
 import { buildRoster, requestLine, rosterTotal } from './passengers';
+import { SIDE_EVENTS } from './events';
 import type {
+  EventEffect,
   GameEvent,
   GameState,
+  PendingEvent,
+  RunOptions,
   RunResult,
+  SideEventDef,
   TrafficCar,
   RouteDef,
   StopDef,
@@ -24,6 +29,22 @@ const KIOSK_ZONE = 700;
 const REQUEST_ANNOUNCE_Z = 59_000;
 const REQUEST_SPEED = 24;
 const REQUEST_TIP = 60;
+/** Сколько секунд висит карточка события, прежде чем диспетчер решит сам. */
+const EVENT_DECISION_TIME = 12;
+/** Событие срабатывает только рядом с точкой: телепорты в тестах его не будят. */
+const EVENT_WINDOW = 2600;
+
+const DEFAULT_OPTIONS: Required<RunOptions> = {
+  startCondition: 100,
+  startMoney: 0,
+  startReputation: 54,
+  timeBonus: 0,
+  fareMul: 1,
+  trafficMul: 1,
+  damageMul: 1,
+  events: true,
+  label: '',
+};
 
 interface Control {
   lane: number;
@@ -34,6 +55,7 @@ interface Control {
 export class GameModel {
   readonly route: RouteDef;
   state: GameState;
+  private opts: Required<RunOptions> = { ...DEFAULT_OPTIONS };
   private rng: () => number;
   private nextCarId = 1;
   private nextHazardId = 1;
@@ -43,13 +65,24 @@ export class GameModel {
   private busSpawned = false;
   private roadworksSpawned = false;
 
-  constructor(route: RouteDef = ROUTE, seed = Date.now() >>> 0) {
+  constructor(route: RouteDef = ROUTE, seed = Date.now() >>> 0, options: RunOptions = {}) {
     this.route = route;
+    this.opts = { ...DEFAULT_OPTIONS, ...options };
     this.rng = makeRng(seed);
     this.state = this.createState(seed);
   }
 
-  reset(seed = Date.now() >>> 0): void {
+  /** Длительность текущего рейса с учётом бонусов автопарка. */
+  get runDuration(): number {
+    return Math.max(90, this.route.duration + this.opts.timeBonus);
+  }
+
+  get runLabel(): string {
+    return this.opts.label;
+  }
+
+  reset(seed = Date.now() >>> 0, options: RunOptions = {}): void {
+    this.opts = { ...DEFAULT_OPTIONS, ...options };
     this.rng = makeRng(seed);
     this.nextCarId = 1;
     this.nextHazardId = 1;
@@ -68,19 +101,20 @@ export class GameModel {
     return {
       phase: 'countdown',
       clock: this.route.startClock,
-      timeLeft: this.route.duration,
+      timeLeft: this.runDuration,
       z: 0,
       speed: 0,
       lane: 1,
       laneFloat: 1,
       laneTarget: 1,
-      condition: 100,
+      condition: clamp(this.opts.startCondition, 1, 100),
       onboard: 0,
       delivered: 0,
       totalWaiting: waiting,
       waitingLeft: waiting,
-      money: 0,
+      money: Math.max(0, Math.round(this.opts.startMoney)),
       tips: 0,
+      reputation: clamp(this.opts.startReputation, 0, 100),
       stopsServed: 0,
       stopsMissed: 0,
       perfectStops: 0,
@@ -102,6 +136,9 @@ export class GameModel {
       sideRequest: null,
       requestsServed: 0,
       requestsFailed: 0,
+      pendingEvent: null,
+      doneEvents: [],
+      eventLog: [],
       nextStop: firstStop,
       tutorial: 0,
       tutorialDone: false,
@@ -138,6 +175,17 @@ export class GameModel {
     }
     if (s.phase === 'countdown') {
       this.updateEffects(dt);
+      return s.events;
+    }
+    if (s.phase === 'event') {
+      // Рейс и таймер стоят: водитель решает, как быть. Если молчит —
+      // диспетчер выбирает спокойный вариант, чтобы игра не зависла.
+      this.updateEffects(dt);
+      const pending = s.pendingEvent;
+      if (pending) {
+        pending.t += dt;
+        if (pending.t >= pending.duration) this.resolveEvent(0, true);
+      }
       return s.events;
     }
 
@@ -192,6 +240,9 @@ export class GameModel {
 
     // Движение по маршруту.
     s.z += s.speed * PX_PER_KMH * dt;
+
+    // События живого города: трамвай, перекрытие, ветер, пассажир.
+    if (this.checkSideEvents()) return;
 
     // Чистая езда.
     s.cleanTime += dt;
@@ -286,6 +337,7 @@ export class GameModel {
       s.waitingLeft = Math.max(0, s.waitingLeft - queue.length);
       s.queues[index] = [];
       s.events.push({ type: 'leftBehind', stopIndex: index, count: queue.length });
+      this.addReputation(-2, 'Люди остались на остановке');
     }
 
     const stranded = s.onboardList.filter((p) => p.to === index);
@@ -296,6 +348,7 @@ export class GameModel {
       for (const passenger of stranded) {
         s.events.push({ type: 'complaint', passenger, stopIndex: index });
       }
+      this.addReputation(-4 * stranded.length, 'Жалобы пассажиров');
     }
   }
 
@@ -312,6 +365,7 @@ export class GameModel {
         s.tips += REQUEST_TIP;
         s.money += REQUEST_TIP;
         s.events.push({ type: 'requestDone', request, tip: REQUEST_TIP });
+        this.addReputation(3, 'Остановка по просьбе');
       } else if (s.z > request.z + KIOSK_ZONE + 500) {
         request.status = 'failed';
         s.requestsFailed += 1;
@@ -332,6 +386,114 @@ export class GameModel {
     };
     s.sideRequest = next;
     s.events.push({ type: 'request', request: next, text: requestLine(passenger.kind) });
+  }
+
+  /**
+   * Проверяет ближайшее дорожное событие. Возвращает true, если рейс
+   * остановлен на выбор. Телепорт далеко вперёд просто помечает события
+   * пройденными, чтобы тесты и отладка не застревали.
+   */
+  private checkSideEvents(): boolean {
+    if (!this.opts.events) return false;
+    const s = this.state;
+    for (const def of SIDE_EVENTS) {
+      if (s.doneEvents.includes(def.id)) continue;
+      if (s.z < def.at) continue;
+      if (s.z > def.at + EVENT_WINDOW) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
+      if (def.requiresOnboard && s.onboardList.length < def.requiresOnboard) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
+      const event: PendingEvent = {
+        defId: def.id,
+        title: def.title,
+        radio: def.radio,
+        prompt: def.prompt,
+        choices: def.choices,
+        t: 0,
+        duration: EVENT_DECISION_TIME,
+      };
+      s.pendingEvent = event;
+      s.phase = 'event';
+      s.speed = Math.min(s.speed, 22);
+      s.events.push({ type: 'event', event });
+      return true;
+    }
+    return false;
+  }
+
+  /** Игрок выбрал вариант в дорожном событии. */
+  resolveEvent(index: number, auto = false): GameEvent[] {
+    const s = this.state;
+    const pending = s.pendingEvent;
+    if (!pending) return s.events;
+    const def = SIDE_EVENTS.find((e) => e.id === pending.defId);
+    const choice = pending.choices[clamp(index, 0, pending.choices.length - 1)];
+    if (!def || !choice) return s.events;
+
+    s.doneEvents.push(def.id);
+    s.eventLog.push({
+      defId: def.id,
+      choiceId: choice.id,
+      label: choice.label,
+      tone: choice.effect.tone,
+    });
+    this.applyEventEffect(choice.effect);
+    // Диспетчер не должен провалить рейс за молчание: авто-выбор
+    // оставляет хотя бы полсекунды, чтобы игрок успел продолжить.
+    if (auto) s.timeLeft = Math.max(s.timeLeft, 0.5);
+    s.pendingEvent = null;
+    s.events.push({
+      type: 'eventResult',
+      eventId: def.id,
+      choiceId: choice.id,
+      label: choice.label,
+      effect: choice.effect,
+    });
+    if (s.phase === 'event') s.phase = 'driving';
+    if (s.condition <= 0) {
+      this.fail('Маршрутка не пережила этот вечер');
+    } else if (s.timeLeft <= 0) {
+      this.fail('Смена закончилась раньше, чем рейс');
+    }
+    return s.events;
+  }
+
+  private applyEventEffect(effect: EventEffect): void {
+    const s = this.state;
+    if (effect.time) {
+      s.timeLeft = clamp(s.timeLeft + effect.time, 0, 999);
+    }
+    if (effect.money) {
+      s.money = Math.max(0, s.money + effect.money);
+    }
+    if (effect.condition) {
+      s.condition = clamp(s.condition + effect.condition, 0, 100);
+    }
+    if (effect.reputation) {
+      this.addReputation(effect.reputation, effect.text);
+    }
+    if (effect.comboReset) {
+      s.combo = 1;
+      s.cleanTime = 0;
+    }
+    if (effect.speedCap !== undefined) {
+      s.speed = Math.min(s.speed, effect.speedCap);
+    }
+  }
+
+  private addReputation(amount: number, reason: string): void {
+    if (!amount) return;
+    const s = this.state;
+    const before = s.reputation;
+    s.reputation = clamp(s.reputation + amount, 0, 100);
+    const applied = Math.round(s.reputation - before);
+    if (applied !== 0) {
+      s.events.push({ type: 'reputation', amount: applied, reason });
+    }
   }
 
   private beginBoarding(index: number): void {
@@ -358,6 +520,7 @@ export class GameModel {
       s.money += tip;
       s.perfectStops += 1;
       s.events.push({ type: 'tip', amount: tip });
+      this.addReputation(1, 'Идеальная остановка');
     }
     if (!s.tutorialDone && s.tutorial <= 2) s.tutorial = 3;
   }
@@ -374,7 +537,7 @@ export class GameModel {
       s.deliveredList.push(...droppedPeople);
     }
     const dropped = droppedPeople.length;
-    const fare = dropped * this.route.fare * s.combo;
+    const fare = dropped * this.route.fare * s.combo * this.opts.fareMul;
     s.delivered += dropped;
     s.money += fare;
 
@@ -394,6 +557,7 @@ export class GameModel {
       s.waitingLeft = Math.max(0, s.waitingLeft - left);
       queue.length = 0;
       s.events.push({ type: 'leftBehind', stopIndex: b.stopIndex, count: left });
+      this.addReputation(-1, 'Не все влезли в салон');
     }
 
     s.onboard = s.onboardList.length;
@@ -444,7 +608,7 @@ export class GameModel {
     s.delivered += left;
     s.onboardList = [];
     s.onboard = 0;
-    s.money += left * this.route.fare * s.combo;
+    s.money += left * this.route.fare * s.combo * this.opts.fareMul;
     s.phase = 'arrived';
     s.arrivalT = 0;
     s.speed = 0;
@@ -484,8 +648,8 @@ export class GameModel {
     // Спавн: интервал привязан к пройденному расстоянию, а не к кадрам.
     if (s.z >= this.nextCarAt && s.traffic.length < 12) {
       this.spawnCar(s.z + 1900 + this.rng() * 900, district.id);
-      const gap = district.id === 'bridge' ? 2200 : district.id === 'left' ? 1700 : 1900;
-      this.nextCarAt = s.z + gap + this.rng() * 450;
+      const baseGap = district.id === 'bridge' ? 2200 : district.id === 'left' ? 1700 : 1900;
+      this.nextCarAt = s.z + baseGap / this.opts.trafficMul + this.rng() * 450;
     }
     if (s.z > 104_000 && s.z < 118_000 && !this.plowSpawned) {
       this.plowSpawned = true;
@@ -648,7 +812,7 @@ export class GameModel {
       if (h.kind === 'cones') {
         if (laneDiff < 0.5 && Math.abs(h.z - s.z) < h.len / 2 + 60) {
           h.hit = true;
-          s.condition = Math.max(0, s.condition - 8);
+          s.condition = Math.max(0, s.condition - Math.round(8 * this.opts.damageMul));
           s.speed *= 0.72;
           s.shake = Math.max(s.shake, 0.8);
           s.combo = 1;
@@ -659,7 +823,7 @@ export class GameModel {
       } else if (h.kind === 'pothole') {
         if (laneDiff < 0.36 && Math.abs(h.z - s.z) < 65 && s.speed > 10) {
           h.hit = true;
-          s.condition = Math.max(0, s.condition - 4);
+          s.condition = Math.max(0, s.condition - Math.round(4 * this.opts.damageMul));
           s.speed *= 0.9;
           s.shake = Math.max(s.shake, 0.7);
           s.combo = 1;
@@ -717,14 +881,14 @@ export class GameModel {
       if (Math.abs(car.z - s.z) >= overlap) continue;
       car.hit = true;
       const damage =
-        car.kind === 'snowplow'
+        (car.kind === 'snowplow'
           ? 18
           : car.kind === 'truck' || car.kind === 'bus' || car.kind === 'paz'
             ? 14
             : car.kind === 'gazelle'
               ? 12
-              : 10;
-      s.condition = Math.max(0, s.condition - damage);
+              : 10) * this.opts.damageMul;
+      s.condition = Math.max(0, s.condition - Math.round(damage));
       s.speed = Math.min(s.speed, car.speed * 0.55);
       s.shake = 1;
       s.flash = 0.6;
@@ -740,6 +904,8 @@ export class GameModel {
 
   private checkRadio(): void {
     const s = this.state;
+    // Пока открыт выбор в событии, не заваливаем экран ещё и радио.
+    if (s.pendingEvent) return;
     for (let i = 0; i < this.route.radio.length; i += 1) {
       if (s.z >= this.route.radio[i].at && s.radioShown < i) {
         s.radioShown = i;
@@ -767,7 +933,8 @@ export class GameModel {
         s.timeLeft * 4 +
         s.perfectStops * 30 +
         s.stopsServed * 12 +
-        s.requestsServed * 35 -
+        s.requestsServed * 35 +
+        s.reputation * 8 -
         complaints * 18 -
         s.leftBehind * 4 -
         s.requestsFailed * 12,
@@ -786,6 +953,7 @@ export class GameModel {
       totalWaiting: s.totalWaiting,
       money: Math.round(s.money),
       condition: Math.round(s.condition),
+      reputation: Math.round(s.reputation),
       timeLeft: Math.max(0, s.timeLeft),
       runTime: s.runTime,
       stopsServed: s.stopsServed,
@@ -795,6 +963,7 @@ export class GameModel {
       leftBehind: s.leftBehind,
       requestsServed: s.requestsServed,
       requestsFailed: s.requestsFailed,
+      events: [...s.eventLog],
       people,
       stars,
       score,

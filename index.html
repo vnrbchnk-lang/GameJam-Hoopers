@@ -14,7 +14,7 @@
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <meta
       name="description"
-      content="ОМСК 347 — вечерний рейс. Аркадная игра о самой атмосферной маршрутке Омска: довези пассажиров через Любинский и Иртыш до Левого берега."
+      content="ОМСК 347 — вечерний рейс. Аркадная игра о самой атмосферной маршрутке Омска: три рейса, события с выбором, автопарк и пассажиры, которых надо довезти домой."
     />
     <meta property="og:title" content="ОМСК 347 — вечерний рейс" />
     <meta
@@ -86,6 +86,7 @@
                 <span>Начать смену</span>
                 <kbd>Enter</kbd>
               </button>
+              <button id="btn-quick" class="btn btn--ghost" type="button">Один рейс</button>
               <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
               <button id="btn-daily" class="btn btn--ghost btn--daily" type="button">
                 <span>Рейс дня</span>
@@ -93,7 +94,7 @@
               </button>
             </div>
             <p class="menu__note reveal" style="--d: 0.44s">
-              <span>~4 минуты</span><span>6 остановок</span><span>клавиатура / тач</span>
+              <span>3 рейса</span><span>6 остановок</span><span>клавиатура / тач</span>
             </p>
           </div>
 
@@ -121,7 +122,7 @@
 
         <footer class="menu__foot">
           <button id="btn-about" class="linkbtn" type="button">Об игре и авторах</button>
-          <button id="btn-reset" class="linkbtn linkbtn--muted" type="button">Сбросить рекорд</button>
+          <button id="btn-reset" class="linkbtn linkbtn--muted" type="button">Сбросить прогресс</button>
         </footer>
       </section>
 
@@ -161,6 +162,11 @@
                 <b id="hud-money">0</b>
                 <span class="stat__cap">выручка</span>
               </div>
+              <div class="stat stat--rep" title="Репутация в автопарке">
+                <span class="stat__icon" aria-hidden="true">★</span>
+                <b id="hud-reputation">54</b>
+                <span class="stat__cap">репутация</span>
+              </div>
             </div>
           </div>
 
@@ -190,6 +196,19 @@
         </div>
         <div id="toasts" class="toasts" aria-live="polite"></div>
         <div id="tutorial" class="tutorial"></div>
+
+        <div id="event" class="event" role="dialog" aria-modal="true" aria-labelledby="event-title">
+          <div class="event__panel">
+            <div class="event__radio" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p class="event__kicker">радио · решение водителя</p>
+            <p id="event-radio" class="event__radio-line"></p>
+            <h2 id="event-title">Событие</h2>
+            <p id="event-prompt" class="event__prompt"></p>
+            <div id="event-choices" class="event__choices"></div>
+            <div class="event__timer"><i id="event-timer-fill"></i></div>
+            <p class="event__hint">1 / 2 — выбрать · если молчать, диспетчер решит сам</p>
+          </div>
+        </div>
 
         <div class="touch" aria-label="Управление">
           <div class="touch__lane">
@@ -228,6 +247,37 @@
         </div>
       </section>
 
+      <!-- АВТОПАРК -->
+      <section id="screen-garage" class="screen screen--garage" aria-label="Автопарк">
+        <div class="garage__wrap">
+          <article class="garage">
+            <header class="garage__head">
+              <div>
+                <p class="eyebrow">автопарк №7 · между рейсами</p>
+                <h2 id="garage-title">После рейса 1 из 3</h2>
+              </div>
+              <div class="garage__plate" aria-hidden="true">347</div>
+            </header>
+            <p class="garage__meta" id="garage-meta"></p>
+            <div class="garage__stats">
+              <div><span>кошелёк</span><b id="garage-money">0 ₽</b></div>
+              <div><span>состояние</span><b id="garage-condition">86%</b></div>
+              <div><span>репутация</span><b id="garage-reputation">54</b></div>
+            </div>
+            <p class="garage__lead">
+              Выручка одна на всю смену. Ремонт и шины доживут до последнего рейса,
+              термос добавит времени, а чистый салон — уважения в диспетчерской.
+            </p>
+            <div id="garage-upgrades" class="garage__upgrades"></div>
+            <footer class="garage__foot">
+              <p id="garage-preview"></p>
+              <button id="btn-drive" class="btn btn--primary" type="button">Выехать · Enter</button>
+            </footer>
+          </article>
+          <p class="result__fine">Смена из трёх рейсов · износ и репутация переходят дальше</p>
+        </div>
+      </section>
+
       <!-- ИТОГИ -->
       <section id="screen-result" class="screen screen--result" aria-label="Итоги смены">
         <div class="result__wrap">
@@ -247,8 +297,9 @@
             <div class="paper__body">
               <div class="paper__stats">
                 <div><span>пассажиров</span><b id="result-passengers">0</b></div>
-                <div><span>выручка</span><b id="result-money">0 ₽</b></div>
+                <div><span id="result-money-label">выручка</span><b id="result-money">0 ₽</b></div>
                 <div><span>состояние</span><b id="result-condition">100%</b></div>
+                <div><span>репутация</span><b id="result-reputation">54</b></div>
                 <div><span>время</span><b id="result-time">0:00</b></div>
               </div>
               <div class="paper__stars" id="result-stars" aria-label="Рейтинг">
@@ -262,6 +313,7 @@
               <span>ЛЮБИНСКИЙ</span><i></i><i></i><i></i><i></i><i></i><i></i><span>ЛЕВЫЙ БЕРЕГ</span>
             </div>
             <p class="paper__reason" id="result-reason"></p>
+            <p class="paper__events" id="result-events"></p>
             <div class="paper__stamp" id="result-stamp">ЛИЧНЫЙ РЕКОРД</div>
             <div class="paper__actions">
               <button id="btn-again" class="btn btn--primary" type="button">Ещё смену</button>
@@ -300,7 +352,9 @@
           </div>
           <div class="howto__rules">
             <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
-            <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца смены. Пропущенная остановка — жалоба.</p>
+            <p><b>Смена:</b> три рейса за вечер. Между ними — автопарк: ремонт, шины, термос и чистый салон. Состояние и репутация переходят из рейса в рейс, а финал зависит от всей смены.</p>
+            <p><b>События:</b> трамвай, перекрытие, ветер, пассажирке плохо. Выбирай <kbd>1</kbd> или <kbd>2</kbd>: спокойный путь стоит времени, быстрый — машины и репутации. Если молчать, диспетчер выберет спокойный.</p>
+            <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца рейса. Пропущенная остановка — жалоба.</p>
             <p><b>Звёзды:</b> за пассажиров, состояние машины, запас времени и отсутствие жалоб. Подсказки — в HUD и на дороге.</p>
           </div>
           <button class="btn btn--primary modal__cta" data-close="howto" type="button">Всё ясно</button>
@@ -338,13 +392,15 @@
           <p class="modal__text">
             «ОМСК 347» — короткая аркада о вечерней смене омской маршрутки.
             Любинский проспект, Ленинградский мост и Левый берег собраны в один
-            непрерывный рейс. Механика, визуал и звук выросли из одной идеи:
-            город — это люди, которых нужно довезти домой.
+            непрерывный маршрут, а вечер — в три рейса с автопарком между ними.
+            Механика, визуал и звук выросли из одной идеи: город — это люди,
+            которых нужно довезти домой.
           </p>
           <p class="modal__text">
             В салоне — 24 пассажира со своими именами, репликами и остановками.
-            Зеркало показывает, кто едет; список салона — кому где выходить.
-            Игра ставится на телефон как PWA и работает офлайн.
+            На дороге — трамвай, перекрытие, светофор, ветер и пассажирке плохо:
+            два варианта, видимая цена и последствия в газете. Игра ставится
+            на телефон как PWA и работает офлайн.
           </p>
           <p class="modal__text">
             Вся графика и звук созданы специально для проекта. Шрифты — Onest и

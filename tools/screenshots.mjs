@@ -50,6 +50,33 @@ await cover.close();
 await page.click('#btn-start');
 await page.waitForTimeout(900);
 
+// Событие: трамвай на переезде и выбор водителя.
+await page.evaluate(() => {
+  const app = window.__OMSK__;
+  const s = app.model.state;
+  s.z = 24_000;
+  s.speed = 50;
+  s.phase = 'driving';
+  s.boarding = null;
+  s.lane = 1;
+  s.laneFloat = 1;
+  s.laneTarget = 1;
+  s.tutorialDone = true;
+  s.tutorial = 4;
+  s.traffic = [];
+  s.hazards = [];
+  document.getElementById('toasts')?.replaceChildren();
+  document.getElementById('radio')?.classList.remove('is-on');
+  const hint = document.getElementById('hint');
+  if (hint) hint.style.display = 'none';
+  const loc = document.getElementById('location');
+  if (loc) loc.style.opacity = '0';
+});
+await page.waitForTimeout(450);
+await page.screenshot({ path: path.join(out, '07-event.png') });
+await page.click('#event-choices [data-choice="0"]');
+await page.waitForTimeout(350);
+
 // Центр: маршрутка едет по Любинскому, впереди трафик и огни.
 await page.evaluate(() => {
   const app = window.__OMSK__;
@@ -127,7 +154,7 @@ await page.evaluate(() => {
 await page.waitForTimeout(700);
 await page.screenshot({ path: path.join(out, '03-bridge.png') });
 
-// Финал: газета.
+// Автопарк после первого рейса.
 await page.evaluate(() => {
   const app = window.__OMSK__;
   const s = app.model.state;
@@ -136,10 +163,43 @@ await page.evaluate(() => {
   s.totalWaiting = 24;
   s.money = 2140;
   s.condition = 78;
+  s.reputation = 70;
   s.timeLeft = 72;
   s.runTime = 252;
   s.stopsServed = 6;
   s.perfectStops = 4;
+  s.stopsMissed = 0;
+  s.complaintList = [];
+  s.leftBehind = 0;
+  s.onboard = 0;
+  s.onboardList = [];
+  s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
+  app.result();
+});
+await page.waitForTimeout(750);
+await page.screenshot({ path: path.join(out, '08-garage.png') });
+await page.click('#btn-drive');
+await page.waitForTimeout(500);
+
+// Финал: газета за всю смену (третий рейс).
+await page.evaluate(() => {
+  const app = window.__OMSK__;
+  const shift = app.shift;
+  if (shift) {
+    shift.run = 2;
+    shift.results = shift.results.slice(0, 2);
+  }
+  const s = app.model.state;
+  s.phase = 'arrived';
+  s.delivered = 23;
+  s.totalWaiting = 24;
+  s.money = 2310;
+  s.condition = 84;
+  s.reputation = 82;
+  s.timeLeft = 90;
+  s.runTime = 247;
+  s.stopsServed = 6;
+  s.perfectStops = 5;
   s.stopsMissed = 0;
   s.complaintList = [];
   s.leftBehind = 0;

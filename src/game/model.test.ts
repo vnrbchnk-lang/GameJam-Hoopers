@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameModel } from './model';
 import { ROUTE, districtAt, totalWaiting } from './route';
 import { buildRoster } from './passengers';
+import { SIDE_EVENTS } from './events';
 import type { Passenger } from './types';
 import { plural } from '../utils/math';
 
@@ -414,6 +415,121 @@ describe('game model', () => {
     expect(result.complaints).toBe(0);
     expect(result.leftBehind).toBe(0);
     expect(result.stars).toBe(3);
+  });
+
+  it('stops the run at a road event and applies the calm choice', () => {
+    const m = model();
+    const tram = SIDE_EVENTS.find((e) => e.id === 'tram');
+    expect(tram).toBeTruthy();
+    m.state.z = tram?.at ?? 24_000;
+    m.state.speed = 50;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    m.state.traffic = [];
+    m.state.hazards = [];
+    const beforeTime = m.state.timeLeft;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.phase).toBe('event');
+    expect(m.state.pendingEvent?.defId).toBe('tram');
+    expect(m.state.pendingEvent?.choices).toHaveLength(2);
+    const events = m.resolveEvent(0);
+    expect(events.some((e) => e.type === 'eventResult')).toBe(true);
+    expect(m.state.phase).toBe('driving');
+    expect(m.state.pendingEvent).toBeNull();
+    expect(m.state.doneEvents).toContain('tram');
+    expect(m.state.timeLeft).toBeLessThan(beforeTime);
+    expect(m.state.condition).toBe(100);
+  });
+
+  it('auto-resolves an ignored event with the calm choice', () => {
+    const m = model();
+    const tram = SIDE_EVENTS.find((e) => e.id === 'tram');
+    m.state.z = tram?.at ?? 24_000;
+    m.state.speed = 50;
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.phase).toBe('event');
+    step(m, 12.2);
+    expect(m.state.pendingEvent).toBeNull();
+    expect(m.state.doneEvents).toContain('tram');
+    expect(m.state.phase === 'driving' || m.state.phase === 'failed').toBe(true);
+  });
+
+  it('charges condition and combo for the risky event choice', () => {
+    const m = model();
+    const closure = SIDE_EVENTS.find((e) => e.id === 'closure');
+    m.state.z = closure?.at ?? 33_500;
+    m.state.speed = 50;
+    m.state.combo = 3;
+    m.state.cleanTime = 50;
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.phase).toBe('event');
+    const before = m.state.condition;
+    m.resolveEvent(1);
+    expect(m.state.condition).toBe(before - 9);
+    expect(m.state.combo).toBe(1);
+  });
+
+  it('applies run options: worn van, time bonus and reputation', () => {
+    const m = new GameModel(ROUTE, 42, {
+      startCondition: 52,
+      startMoney: 120,
+      startReputation: 71,
+      timeBonus: -30,
+      events: false,
+      damageMul: 0.5,
+    });
+    m.start();
+    expect(m.state.condition).toBe(52);
+    expect(m.state.money).toBe(120);
+    expect(m.state.reputation).toBe(71);
+    expect(m.state.timeLeft).toBe(ROUTE.duration - 30);
+    expect(m.runDuration).toBe(ROUTE.duration - 30);
+    m.state.z = 20_000;
+    m.state.speed = 50;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    m.state.hazards = [
+      { id: 1, kind: 'pothole', lane: 1, z: m.state.z + 10, len: 90, hit: false, seed: 1 },
+    ];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.condition).toBe(50);
+  });
+
+  it('finishes a full route with calm choices at every event', () => {
+    const m = model();
+    const dt = 1 / 60;
+    for (let i = 0; i < 60 * 360; i += 1) {
+      const s = m.state;
+      if (s.phase === 'arrived' || s.phase === 'failed') break;
+      if (s.pendingEvent) {
+        m.resolveEvent(0, true);
+        continue;
+      }
+      // Проверяем бюджет времени и событий, а не мастерство бота:
+      // убираем случайный трафик и ямы из этого прогона.
+      s.traffic = [];
+      s.hazards = [];
+      const stop = ROUTE.stops[Math.min(s.nextStop, ROUTE.stops.length - 1)];
+      const dist = stop.at - s.z;
+      let lane = 0;
+      let brake = false;
+      if (dist < 7000 && dist > -400) {
+        if (s.laneFloat < 1.92) lane = 1;
+        if (dist < 3600 && s.speed > 24) brake = true;
+        if (dist < 1000) brake = true;
+      }
+      m.update(dt, { lane, brake });
+    }
+    const result = m.getResult();
+    expect(m.state.phase).toBe('arrived');
+    expect(result.win).toBe(true);
+    expect(result.complaints).toBe(0);
+    expect(result.delivered).toBeGreaterThan(20);
+    expect(result.timeLeft).toBeGreaterThan(30);
   });
 
   it('never produces NaN during a long simulation', () => {

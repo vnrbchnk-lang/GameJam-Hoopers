@@ -1,6 +1,10 @@
-import cityUrl from '../assets/audio/music-city.mp3?url';
-import bridgeUrl from '../assets/audio/music-bridge.mp3?url';
-import leftUrl from '../assets/audio/music-left.mp3?url';
+import cityAUrl from '../assets/audio/music-city-a.mp3?url';
+import cityBUrl from '../assets/audio/music-city-b.mp3?url';
+import bridgeAUrl from '../assets/audio/music-bridge-a.mp3?url';
+import bridgeBUrl from '../assets/audio/music-bridge-b.mp3?url';
+import leftAUrl from '../assets/audio/music-left-a.mp3?url';
+import leftBUrl from '../assets/audio/music-left-b.mp3?url';
+import garageUrl from '../assets/audio/music-garage.mp3?url';
 import engineUrl from '../assets/audio/engine.wav?url';
 import windUrl from '../assets/audio/wind.wav?url';
 import hornUrl from '../assets/audio/horn.wav?url';
@@ -19,7 +23,7 @@ import failUrl from '../assets/audio/fail.wav?url';
 import starUrl from '../assets/audio/star.wav?url';
 import whooshUrl from '../assets/audio/whoosh.wav?url';
 
-export type MusicId = 'city' | 'bridge' | 'left';
+export type MusicId = 'city' | 'bridge' | 'left' | 'garage';
 export type SfxId =
   | 'horn'
   | 'horn2'
@@ -37,16 +41,31 @@ export type SfxId =
   | 'star'
   | 'whoosh';
 
-interface Track {
+/** Одна аранжировка района. У города, моста и Левого берега их две. */
+interface Arrangement {
   buffer: AudioBuffer;
-  source: AudioBufferSourceNode;
-  gain: GainNode;
+  source: AudioBufferSourceNode | null;
+  fade: GainNode;
+  level: GainNode;
+  variant: number;
+  startedAt: number;
+  duration: number;
+}
+
+interface TrackGroup {
+  tracks: Arrangement[];
+  active: number;
+  nextSwitchAt: number;
 }
 
 const URLS: Record<string, string> = {
-  city: cityUrl,
-  bridge: bridgeUrl,
-  left: leftUrl,
+  'city:0': cityAUrl,
+  'city:1': cityBUrl,
+  'bridge:0': bridgeAUrl,
+  'bridge:1': bridgeBUrl,
+  'left:0': leftAUrl,
+  'left:1': leftBUrl,
+  'garage:0': garageUrl,
   engine: engineUrl,
   wind: windUrl,
   horn: hornUrl,
@@ -66,7 +85,11 @@ const URLS: Record<string, string> = {
   whoosh: whooshUrl,
 };
 
-const MUSIC_IDS: MusicId[] = ['city', 'bridge', 'left'];
+const MUSIC_IDS: MusicId[] = ['city', 'bridge', 'left', 'garage'];
+/** Сколько секунд занимает перекрёстный переход между аранжировками. */
+const ARRANGE_FADE = 3.6;
+/** Сколько секунд занимает смена района. */
+const DISTRICT_FADE = 2.8;
 const SFX_KEYS: SfxId[] = [
   'horn',
   'horn2',
@@ -84,8 +107,8 @@ const SFX_KEYS: SfxId[] = [
   'star',
   'whoosh',
 ];
-// В меню нужен только городской трек. Остальные районы догружаются по пути.
-const BASE_KEYS = ['city', 'engine', 'wind', ...SFX_KEYS];
+// В меню нужен только город. Остальные районы и автопарк догружаются по пути.
+const BASE_KEYS = [...MUSIC_IDS.filter((id) => id === 'city').flatMap((id) => [`${id}:0`, `${id}:1`]), 'engine', 'wind', ...SFX_KEYS];
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -96,7 +119,7 @@ export class AudioEngine {
   private windBus: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private buffers = new Map<string, AudioBuffer>();
-  private tracks = new Map<MusicId, Track>();
+  private groups = new Map<MusicId, TrackGroup>();
   private musicLoading = new Map<MusicId, Promise<void>>();
   private sfx = new Map<SfxId, AudioBuffer>();
   private engineSource: AudioBufferSourceNode | null = null;
@@ -161,11 +184,7 @@ export class AudioEngine {
       }),
     );
 
-    for (const id of MUSIC_IDS) {
-      const b = this.buffers.get(id);
-      if (!b) continue;
-      this.createTrack(id, b);
-    }
+    for (const id of MUSIC_IDS) this.createGroup(id);
     for (const key of SFX_KEYS) {
       const b = this.buffers.get(key);
       if (b) this.sfx.set(key, b);
@@ -173,42 +192,67 @@ export class AudioEngine {
     this.prepareLoops();
   }
 
-  private createTrack(id: MusicId, buffer: AudioBuffer): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.musicBus || this.tracks.has(id)) return;
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    gain.connect(this.musicBus);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    source.connect(gain);
-    this.tracks.set(id, { buffer, source, gain });
-    if (this.started) {
-      try {
-        source.start(0);
-      } catch {
-        /* already started */
-      }
-    }
+  private variantsFor(id: MusicId): number[] {
+    return id === 'garage' ? [0] : [0, 1];
   }
 
-  /** Догрузка музыки района без блокировки старта игры. */
+  /** Создаёт группу аранжировок района, если все её буферы уже загружены. */
+  private createGroup(id: MusicId): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicBus || this.groups.has(id)) return;
+    const tracks: Arrangement[] = [];
+    for (const variant of this.variantsFor(id)) {
+      const buffer = this.buffers.get(`${id}:${variant}`);
+      if (!buffer) return;
+      const fade = ctx.createGain();
+      fade.gain.value = 0;
+      const level = ctx.createGain();
+      level.gain.value = 0;
+      fade.connect(level);
+      level.connect(this.musicBus);
+      tracks.push({
+        buffer,
+        source: null,
+        fade,
+        level,
+        variant,
+        startedAt: 0,
+        duration: buffer.duration,
+      });
+    }
+    if (tracks.length === 0) return;
+    this.groups.set(id, { tracks, active: 0, nextSwitchAt: Number.POSITIVE_INFINITY });
+    this.applyMix(1.2);
+  }
+
+  /** Догрузка района без блокировки старта игры. */
   ensureMusic(id: MusicId): Promise<void> {
     if (!this.ctx) return Promise.resolve();
-    if (this.tracks.has(id)) return Promise.resolve();
+    if (this.groups.has(id)) return Promise.resolve();
     const pending = this.musicLoading.get(id);
     if (pending) return pending;
     const ctx = this.ctx;
     const task = (async () => {
       try {
-        const res = await fetch(URLS[id]);
-        if (!res.ok) throw new Error(String(res.status));
-        const data = await res.arrayBuffer();
-        const buffer = await ctx.decodeAudioData(data.slice(0));
-        this.buffers.set(id, buffer);
-        this.createTrack(id, buffer);
-        this.applyMix(1.2);
+        const variants = this.variantsFor(id);
+        const loaded = await Promise.all(
+          variants.map(async (variant) => {
+            const key = `${id}:${variant}`;
+            const existing = this.buffers.get(key);
+            if (existing) return [variant, existing] as const;
+            const res = await fetch(URLS[key]);
+            if (!res.ok) throw new Error(String(res.status));
+            const data = await res.arrayBuffer();
+            const buffer = await ctx.decodeAudioData(data.slice(0));
+            this.buffers.set(key, buffer);
+            return [variant, buffer] as const;
+          }),
+        );
+        if (loaded.length > 0) {
+          this.createGroup(id);
+          this.applyMix(1.2);
+          if (this.started && this.district === id) this.fadeInGroup(id, DISTRICT_FADE);
+        }
       } catch {
         /* трек не загрузился — играем без него */
       } finally {
@@ -217,6 +261,109 @@ export class AudioEngine {
     })();
     this.musicLoading.set(id, task);
     return task;
+  }
+
+  /** Стартует выбранную аранжировку и планирует следующий переход. */
+  private startArrangement(
+    track: Arrangement,
+    when: number,
+    fadeIn = 0,
+    offset = 0,
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const source = ctx.createBufferSource();
+    source.buffer = track.buffer;
+    source.loop = true;
+    source.connect(track.fade);
+    source.onended = () => {
+      if (track.source === source) track.source = null;
+    };
+    track.source = source;
+    track.startedAt = when;
+    track.fade.gain.cancelScheduledValues(when);
+    if (fadeIn > 0) {
+      track.fade.gain.setValueAtTime(0, when);
+      track.fade.gain.linearRampToValueAtTime(1, when + fadeIn);
+    } else {
+      track.fade.gain.setValueAtTime(1, when);
+    }
+    try {
+      // Смещение держит входящую аранжировку в той же точке прогрессии,
+      // чтобы перекрёстный переход не сталкивал разные аккорды.
+      source.start(when, offset % Math.max(0.001, track.duration));
+    } catch {
+      /* уже запущен */
+    }
+  }
+
+  private fadeInGroup(id: MusicId, fade: number): void {
+    const group = this.groups.get(id);
+    if (!group || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const active = group.tracks[group.active] ?? group.tracks[0];
+    if (!active.source) this.startArrangement(active, now, fade);
+    else {
+      active.fade.gain.cancelScheduledValues(now);
+      active.fade.gain.setValueAtTime(Math.max(0.001, active.fade.gain.value), now);
+      active.fade.gain.linearRampToValueAtTime(1, now + fade);
+    }
+    group.nextSwitchAt = now + active.duration - ARRANGE_FADE;
+  }
+
+  /** Плавно меняет аранжировку внутри района. */
+  private switchArrangement(id: MusicId): void {
+    const group = this.groups.get(id);
+    const ctx = this.ctx;
+    if (!group || !ctx || group.tracks.length < 2) {
+      if (group) group.nextSwitchAt = Number.POSITIVE_INFINITY;
+      return;
+    }
+    const now = ctx.currentTime;
+    const current = group.tracks[group.active];
+    const nextIndex = (group.active + 1) % group.tracks.length;
+    const next = group.tracks[nextIndex];
+    const offset = current.source
+      ? (now - current.startedAt) % Math.max(0.001, current.duration)
+      : 0;
+    this.startArrangement(next, now, ARRANGE_FADE, offset);
+    current.fade.gain.cancelScheduledValues(now);
+    current.fade.gain.setValueAtTime(Math.max(0.001, current.fade.gain.value), now);
+    current.fade.gain.linearRampToValueAtTime(0, now + ARRANGE_FADE);
+    const oldSource = current.source;
+    current.source = null;
+    try {
+      oldSource?.stop(now + ARRANGE_FADE + 0.08);
+    } catch {
+      /* уже остановлен */
+    }
+    group.active = nextIndex;
+    // Если входящая стартовала ближе к концу петли, даём ей доиграть
+    // полный круг и только потом снова меняем аранжировку.
+    const delta = (next.duration - ARRANGE_FADE - offset + next.duration) % next.duration;
+    group.nextSwitchAt = now + (delta < 0.05 ? next.duration : delta);
+  }
+
+  private stopGroup(id: MusicId, when: number): void {
+    const group = this.groups.get(id);
+    if (!group) return;
+    for (const track of group.tracks) {
+      const source = track.source;
+      track.source = null;
+      try {
+        source?.stop(when);
+      } catch {
+        /* уже остановлен */
+      }
+    }
+  }
+
+  /** Вызывается из кадрового цикла: следит за сменой аранжировок. */
+  tick(): void {
+    const ctx = this.ctx;
+    const group = this.groups.get(this.district);
+    if (!ctx || !group || !this.started) return;
+    if (ctx.currentTime >= group.nextSwitchAt) this.switchArrangement(this.district);
   }
 
   private prepareLoops(): void {
@@ -262,13 +409,7 @@ export class AudioEngine {
     }
     if (this.started) return;
     this.started = true;
-    for (const track of this.tracks.values()) {
-      try {
-        track.source.start(0);
-      } catch {
-        /* already started */
-      }
-    }
+    this.fadeInGroup(this.district, 1.2);
     try {
       this.engineSource?.start(0);
       this.windSource?.start(0);
@@ -281,12 +422,20 @@ export class AudioEngine {
   setMode(mode: 'menu' | 'game' | 'result'): void {
     this.mode = mode;
     this.applyMix(1.6);
+    this.tick();
   }
 
   setDistrict(id: MusicId): void {
     if (this.district === id) return;
+    const previous = this.district;
     this.district = id;
-    this.applyMix(2.2);
+    void this.ensureMusic(id);
+    if (this.ctx && this.started) {
+      const now = this.ctx.currentTime;
+      this.stopGroup(previous, now + DISTRICT_FADE + 0.1);
+      this.fadeInGroup(id, DISTRICT_FADE);
+    }
+    this.applyMix(DISTRICT_FADE);
   }
 
   setMusicEnabled(v: boolean): void {
@@ -312,14 +461,15 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const menu = this.mode === 'menu';
     const result = this.mode === 'result';
-    for (const [id, track] of this.tracks) {
-      let target = 0;
-      if (this.musicEnabled) {
-        if (id === this.district) target = result ? 0.45 : menu ? 0.52 : 0.7;
-        else target = 0;
+    const base = result ? 0.4 : menu ? 0.46 : 0.6;
+    const districtLevel =
+      this.district === 'bridge' || this.district === 'garage' ? base * 0.88 : base;
+    for (const [id, group] of this.groups) {
+      const target = this.musicEnabled && id === this.district ? districtLevel : 0;
+      for (const track of group.tracks) {
+        track.level.gain.cancelScheduledValues(now);
+        track.level.gain.setTargetAtTime(target, now, Math.max(0.2, time / 3));
       }
-      track.gain.gain.cancelScheduledValues(now);
-      track.gain.gain.setTargetAtTime(target, now, Math.max(0.2, time / 3));
     }
     if (this.engineBus) this.engineBus.gain.setTargetAtTime(this.mode === 'game' && this.sfxEnabled ? 0.55 : 0, now, 0.4);
     if (this.windBus) this.windBus.gain.setTargetAtTime(this.mode === 'game' && this.sfxEnabled ? 0.5 : 0, now, 0.6);
@@ -381,11 +531,13 @@ export class AudioEngine {
   }
 
   destroy(): void {
-    for (const t of this.tracks.values()) {
-      try {
-        t.source.stop();
-      } catch {
-        /* ignore */
+    for (const group of this.groups.values()) {
+      for (const track of group.tracks) {
+        try {
+          track.source?.stop();
+        } catch {
+          /* ignore */
+        }
       }
     }
     try {

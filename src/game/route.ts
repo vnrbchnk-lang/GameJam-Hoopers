@@ -145,7 +145,7 @@ export const ROUTE: RouteDef = {
   districts: DISTRICTS,
   radio: RADIO,
   startClock: 18 * 60 + 40, // 18:40
-  duration: 6 * 60, // 6 минут на смену
+  duration: 5.5 * 60, // 5,5 минут на рейс: события и решения успевают стоить времени
 };
 
 export function districtAt(z: number): DistrictDef {

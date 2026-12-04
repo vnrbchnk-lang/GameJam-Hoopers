@@ -76,7 +76,81 @@ export interface RouteDef {
   duration: number;
 }
 
-export type GamePhase = 'countdown' | 'driving' | 'boarding' | 'arrived' | 'failed';
+/** Параметры одного рейса: износ, время, погода и мета-бонусы автопарка. */
+export interface RunOptions {
+  startCondition?: number;
+  startMoney?: number;
+  startReputation?: number;
+  /** Секунды к сменному таймеру (может быть отрицательным). */
+  timeBonus?: number;
+  fareMul?: number;
+  /** Больше единицы — плотнее поток. */
+  trafficMul?: number;
+  /** Множитель входящего урона: шины и ремонт снижают. */
+  damageMul?: number;
+  /** Выключить события (для детерминированных тестов и скриншотов). */
+  events?: boolean;
+  label?: string;
+}
+
+/** Последствия выбора в дорожном событии. */
+export interface EventEffect {
+  /** Короткая реплика диспетчера/пассажира после выбора. */
+  text: string;
+  tone: 'good' | 'bad' | 'neutral';
+  /** Секунды: отрицательное — потеря времени. */
+  time?: number;
+  money?: number;
+  condition?: number;
+  reputation?: number;
+  comboReset?: boolean;
+  speedCap?: number;
+}
+
+export interface EventChoice {
+  id: string;
+  label: string;
+  hint: string;
+  effect: EventEffect;
+}
+
+export interface SideEventDef {
+  id: string;
+  at: number;
+  title: string;
+  radio: string;
+  prompt: string;
+  visual: 'tram' | 'barrier' | 'evac' | 'signal' | 'wind' | 'none';
+  /** Сколько людей должно быть в салоне, чтобы событие случилось. */
+  requiresOnboard?: number;
+  choices: EventChoice[];
+}
+
+export interface PendingEvent {
+  defId: string;
+  title: string;
+  radio: string;
+  prompt: string;
+  choices: EventChoice[];
+  /** Сколько секунд висит карточка до автоматического решения. */
+  t: number;
+  duration: number;
+}
+
+export interface EventLogEntry {
+  defId: string;
+  choiceId: string;
+  label: string;
+  tone: EventEffect['tone'];
+}
+
+export type GamePhase =
+  | 'countdown'
+  | 'driving'
+  | 'boarding'
+  | 'event'
+  | 'arrived'
+  | 'failed';
 
 export interface TrafficCar {
   id: number;
@@ -122,6 +196,7 @@ export interface GameState {
   waitingLeft: number;
   money: number;
   tips: number;
+  reputation: number;
   stopsServed: number;
   stopsMissed: number;
   perfectStops: number;
@@ -155,6 +230,9 @@ export interface GameState {
   sideRequest: SideRequest | null;
   requestsServed: number;
   requestsFailed: number;
+  pendingEvent: PendingEvent | null;
+  doneEvents: string[];
+  eventLog: EventLogEntry[];
   nextStop: number;
   tutorial: number;
   tutorialDone: boolean;
@@ -181,6 +259,15 @@ export type GameEvent =
   | { type: 'request'; request: SideRequest; text: string }
   | { type: 'requestDone'; request: SideRequest; tip: number }
   | { type: 'requestFailed'; request: SideRequest }
+  | { type: 'event'; event: PendingEvent }
+  | {
+      type: 'eventResult';
+      eventId: string;
+      choiceId: string;
+      label: string;
+      effect: EventEffect;
+    }
+  | { type: 'reputation'; amount: number; reason: string }
   | { type: 'miss'; stopIndex: number }
   | { type: 'tip'; amount: number }
   | { type: 'radio'; text: string }
@@ -204,6 +291,7 @@ export interface RunResult {
   totalWaiting: number;
   money: number;
   condition: number;
+  reputation: number;
   timeLeft: number;
   runTime: number;
   stopsServed: number;
@@ -213,6 +301,7 @@ export interface RunResult {
   leftBehind: number;
   requestsServed: number;
   requestsFailed: number;
+  events: EventLogEntry[];
   people: ResultPerson[];
   stars: number;
   score: number;
