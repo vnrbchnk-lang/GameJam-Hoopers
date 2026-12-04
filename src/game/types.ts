@@ -136,6 +136,10 @@ export interface GameState {
     duration: number;
     stage: 'arriving' | 'loading' | 'done';
     perfect: boolean;
+    /** Откуда плавно подъезжаем к табличке. */
+    approachFrom?: number;
+    /** Сколько длится подъезд, секунды. */
+    approachDur?: number;
   } | null;
   served: boolean[];
   missed: boolean[];

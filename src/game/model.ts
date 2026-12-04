@@ -11,12 +11,13 @@ import type {
 import { clamp, lerp, makeRng } from '../utils/math';
 
 const PX_PER_KMH = 12;
-const CRUISE = 82;
-const MAX_SPEED = 110;
-const ACCEL = 22;
-const BRAKE = 62;
+const CRUISE = 64;
+const MAX_SPEED = 86;
+const ACCEL = 17;
+const BRAKE = 54;
 const VAN_LEN = 230;
 const STOP_ZONE = 1200;
+const BOARD_ZONE = 520;
 const BOARD_SPEED = 30;
 /** Ларёк между «Площадью» и мостом: просьба пассажира и остановка по требованию. */
 const KIOSK_Z = 63_000;
@@ -175,7 +176,7 @@ export class GameModel {
         if (!s.tutorialDone && s.tutorial === 0) s.tutorial = 1;
       }
     }
-    const laneRate = s.slip > 0 ? 4.5 : 18;
+    const laneRate = s.slip > 0 ? 4.5 : 8.5;
     s.laneFloat = lerp(s.laneFloat, s.laneTarget, 1 - Math.exp(-laneRate * dt));
     s.lane = Math.round(s.laneFloat);
 
@@ -224,8 +225,16 @@ export class GameModel {
     s.speed = Math.max(0, s.speed - 90 * dt);
     s.laneFloat = lerp(s.laneFloat, 2, 1 - Math.exp(-12 * dt));
     b.t += dt;
-    if (b.stage === 'arriving' && b.t > 0.32) {
-      b.stage = 'loading';
+    if (b.stage === 'arriving') {
+      const stop = this.route.stops[b.stopIndex];
+      const dur = b.approachDur ?? 0.32;
+      const k = clamp(b.t / dur, 0, 1);
+      const e = k * k * (3 - 2 * k);
+      s.z = (b.approachFrom ?? s.z) + (stop.at - (b.approachFrom ?? s.z)) * e;
+      if (b.t > dur) {
+        b.stage = 'loading';
+        s.z = stop.at;
+      }
     }
     if (b.t >= b.duration) {
       this.completeBoarding();
@@ -242,7 +251,7 @@ export class GameModel {
       if (Math.abs(dz) <= STOP_ZONE) {
         const nearLane = s.laneFloat > 1.55;
         const slow = s.speed <= BOARD_SPEED;
-        if (nearLane && slow) {
+        if (nearLane && slow && dz >= -100 && dz <= BOARD_ZONE) {
           this.beginBoarding(i);
           return;
         }
@@ -333,10 +342,18 @@ export class GameModel {
     const stop = this.route.stops[index];
     const perfect = s.speed <= 8 && s.laneFloat > 1.85;
     s.phase = 'boarding';
-    s.boarding = { stopIndex: index, t: 0, duration: 1.55, stage: 'arriving', perfect };
+    const approach = clamp((stop.at - s.z) / 900, 0.3, 0.7);
+    s.boarding = {
+      stopIndex: index,
+      t: 0,
+      duration: 1.55,
+      stage: 'arriving',
+      perfect,
+      approachFrom: s.z,
+      approachDur: approach,
+    };
     s.speed = Math.min(s.speed, 20);
-    // Подъезжаем к табличке: мир мягко прокручивается, маршрутка встаёт ровно у остановки.
-    s.z = stop.at;
+    // Мир мягко прокручивается, пока маршрутка подъезжает к табличке.
     s.nextStop = index;
     if (perfect) {
       const tip = 25 + (s.combo - 1) * 10;

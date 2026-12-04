@@ -1454,7 +1454,7 @@ button {
 
 .touch__lane {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 10px;
   pointer-events: auto;
 }

@@ -81,8 +81,10 @@ describe('game model', () => {
     m.state.laneTarget = 2;
     m.update(1 / 60, { lane: 0, brake: true });
     expect(m.state.phase).toBe('boarding');
-    expect(m.state.z).toBe(stop.at);
+    expect(m.state.z).toBeLessThan(stop.at);
+    expect(m.state.z).toBeGreaterThan(stop.at - 120);
     step(m, 1.8, 0, true);
+    expect(Math.abs(m.state.z - stop.at)).toBeLessThan(60);
     expect(m.state.served[0]).toBe(true);
     expect(m.state.onboard).toBeLessThanOrEqual(ROUTE.capacity);
     expect(m.state.onboard).toBeGreaterThan(0);
@@ -90,6 +92,40 @@ describe('game model', () => {
     expect(m.state.onboardList[0].name).toBe('Нина Петровна');
     expect(m.state.queues[0]).toHaveLength(0);
     expect(m.state.nextStop).toBe(1);
+  });
+
+  it('changes lanes smoothly instead of snapping', () => {
+    const m = model();
+    expect(m.state.laneFloat).toBe(1);
+    m.update(1 / 60, { lane: -1, brake: false });
+    const first = m.state.laneFloat;
+    expect(first).toBeLessThan(1);
+    expect(first).toBeGreaterThan(0.8);
+    step(m, 0.12);
+    const middle = m.state.laneFloat;
+    expect(middle).toBeLessThan(first);
+    expect(middle).toBeGreaterThan(0.2);
+    step(m, 0.5);
+    expect(m.state.laneFloat).toBeLessThan(0.03);
+    expect(m.state.laneTarget).toBe(0);
+  });
+
+  it('rolls up to the stop instead of teleporting', () => {
+    const m = model();
+    const stop = ROUTE.stops[0];
+    m.state.z = stop.at - 450;
+    m.state.speed = 20;
+    m.state.lane = 2;
+    m.state.laneFloat = 2;
+    m.state.laneTarget = 2;
+    m.update(1 / 60, { lane: 0, brake: true });
+    expect(m.state.phase).toBe('boarding');
+    const start = m.state.z;
+    step(m, 0.15, 0, true);
+    expect(m.state.z).toBeGreaterThan(start);
+    expect(m.state.z).toBeLessThan(stop.at);
+    step(m, 0.5, 0, true);
+    expect(m.state.z).toBe(stop.at);
   });
 
   it('lets passengers off at their own stop and charges the fare', () => {

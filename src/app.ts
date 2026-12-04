@@ -832,7 +832,7 @@ export class App {
     const kmh = Math.round(s.speed);
     this.hud.speedoValue.textContent = String(kmh);
     this.hud.speedoValue.style.color = s.speed <= 30 ? 'var(--teal)' : 'var(--paper)';
-    this.hud.speedoFill.style.strokeDasharray = `${clamp(kmh / 115, 0, 1) * 75} 100`;
+    this.hud.speedoFill.style.strokeDasharray = `${clamp(kmh / 90, 0, 1) * 75} 100`;
     this.hud.timerFill.style.width = `${clamp((s.timeLeft / ROUTE.duration) * 100, 0, 100)}%`;
     this.hud.timerFill.style.background = s.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.hud.seats.textContent = `${s.onboard}/${ROUTE.capacity}`;
@@ -907,11 +907,11 @@ export class App {
     }
     const data =
       step === 0
-        ? { n: 1, t: 'Держи полосу', p: '← → (или A D) — перестроиться. Вправо — к остановке, влево — от тихоходов.' }
+        ? { n: 1, t: 'Держи полосу', p: '↑ ↓ (или W S) — перестроиться. Вниз — к остановке, вверх — от тихоходов.' }
         : step === 1
           ? { n: 2, t: 'Тормози заранее', p: 'Space — тормоз. Перед остановкой сбрось скорость ниже 30.' }
           : step === 2
-            ? { n: 3, t: 'Первый пассажир', p: 'Прижмись вправо (→) и остановись в жёлтом кармане у тротуара.' }
+            ? { n: 3, t: 'Первый пассажир', p: 'Прижмись вниз (↓) и остановись в жёлтом кармане у тротуара.' }
             : { n: 4, t: 'Кто едет?', p: 'Нажми «салон» в HUD: имена, адреса и кто выходит на следующей.' };
     this.tutorialEl.innerHTML = `
       <div class="tutorial__card">
