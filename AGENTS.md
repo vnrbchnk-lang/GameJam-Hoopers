@@ -67,4 +67,4 @@
 
 - Игра: https://vnrbchnk-lang.github.io/GameJam-Hoopers/
 - Репозиторий: https://github.com/vnrbchnk-lang/GameJam-Hoopers
-- Релиз: https://github.com/vnrbchnk-lang/GameJam-Hoopers/releases/tag/v1.1.0
+- Релиз: https://github.com/vnrbchnk-lang/GameJam-Hoopers/releases/tag/v1.2.0
