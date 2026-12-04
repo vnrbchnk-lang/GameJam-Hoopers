@@ -1,4 +1,5 @@
 import type { GameState, PassengerKind, StopDef } from '../game/types';
+import { ROUTE } from '../game/route';
 import type { Palette } from './theme';
 import { SKIN, rgba } from './theme';
 import { makeRng } from '../utils/math';
@@ -157,18 +158,19 @@ export function drawStopPeople(a: StopArgs): void {
   const { ctx, playerX, stop, index, x, state, pal, time } = a;
   if (x < -460 || x > a.w + 460) return;
   const boarding = state.boarding?.stopIndex === index;
-  const boarded = state.boardedAt[index];
-  const waiting = Math.max(0, stop.waiting - boarded);
+  const queue = state.queues[index] ?? [];
+  const waiting = queue.length;
   if (waiting <= 0 && !boarding) return;
 
+  const willBoard = Math.min(waiting, Math.max(0, ROUTE.capacity - state.onboard));
   ctx.save();
   ctx.translate(x, 0);
   const shown = Math.min(waiting, 5);
   for (let i = 0; i < shown; i += 1) {
-    const kind = stop.crowd[i % stop.crowd.length];
+    const kind = queue[i]?.kind ?? stop.crowd[i % stop.crowd.length] ?? 'worker';
     const px = -104 + i * 39 + (i % 2) * 5;
     const bob = Math.sin(time * 2.2 + i * 1.7) * 1.5;
-    const walk = boarding
+    const walk = boarding && i < willBoard
       ? Math.min(1, Math.max(0, (state.boarding?.t ?? 0) * 1.5 - i * 0.07))
       : 0;
     const target = playerX - x + 28;

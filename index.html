@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0b1119" />
     <meta name="author" content="Рябченко Иван, Бабикова София" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ОМСК 347" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <meta
       name="description"
       content="ОМСК 347 — вечерний рейс. Аркадная игра о самой атмосферной маршрутке Омска: довези пассажиров через Любинский и Иртыш до Левого берега."
@@ -21,10 +28,6 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ОМСК 347 — вечерний рейс" />
     <meta name="twitter:description" content="Одна смена. Шесть остановок. Один город." />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5c451'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Arial Black,Arial' font-size='24' font-weight='900' fill='%230b1119'%3E347%3C/text%3E%3C/svg%3E"
-    />
     <title>ОМСК 347 — вечерний рейс</title>
   </head>
   <body>
@@ -41,7 +44,7 @@
           <div class="loader__plate">347</div>
           <div class="loader__name">ОМСК</div>
           <div class="loader__bar"><i id="load-bar"></i></div>
-          <p class="loader__note">прогреваем двигатель</p>
+          <p class="loader__note" id="load-note">прогреваем двигатель</p>
         </div>
       </section>
 
@@ -50,9 +53,14 @@
         <header class="topline">
           <div class="topline__brand">
             <span class="topline__dot"></span>
-            GAME JAM 2026 <span class="topline__sep">/</span> КЕЙС «ОМСК» <span class="topline__sep">/</span> 0+
+            <span class="topline__jam">GAME JAM 2026</span> <span class="topline__sep topline__sep--jam">/</span>
+            КЕЙС «ОМСК» <span class="topline__sep">/</span> 0+
           </div>
           <div class="topline__tools">
+            <button id="btn-install" class="chip chip--install" type="button" hidden>
+              <span class="chip__icon" aria-hidden="true">↓</span>
+              <span>Установить</span>
+            </button>
             <button id="btn-sound" class="chip" type="button" aria-pressed="true">
               <span class="chip__icon" aria-hidden="true">◉</span>
               <span id="sound-label">ЗВУК ВКЛ</span>
@@ -79,6 +87,10 @@
                 <kbd>Enter</kbd>
               </button>
               <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
+              <button id="btn-daily" class="btn btn--ghost btn--daily" type="button">
+                <span>Рейс дня</span>
+                <em id="daily-date">04.12</em>
+              </button>
             </div>
             <p class="menu__note reveal" style="--d: 0.44s">
               <span>~4 минуты</span><span>6 остановок</span><span>клавиатура / тач</span>
@@ -123,6 +135,7 @@
                 <span class="hud__label">следующая</span>
                 <strong id="hud-stop">Драмтеатр</strong>
                 <span id="hud-distance">600 м</span>
+                <span id="hud-exit" class="hud__exit"></span>
               </div>
             </div>
 
@@ -134,11 +147,11 @@
             </div>
 
             <div class="hud__stats">
-              <div class="stat" title="Пассажиры в салоне">
+              <button id="btn-salon" class="stat stat--button" type="button" title="Пассажиры в салоне — открыть список" aria-label="Открыть список пассажиров в салоне">
                 <span class="stat__icon" aria-hidden="true">◧</span>
                 <b id="hud-seats">0/14</b>
                 <span class="stat__cap">салон</span>
-              </div>
+              </button>
               <div class="stat" title="Состояние маршрутки">
                 <span class="stat__icon" aria-hidden="true">✚</span>
                 <b id="hud-condition">100</b>
@@ -236,6 +249,8 @@
               </div>
             </div>
 
+            <div class="paper__people" id="result-people" aria-label="Истории пассажиров"></div>
+
             <div class="paper__route">
               <span>ЛЮБИНСКИЙ</span><i></i><i></i><i></i><i></i><i></i><i></i><span>ЛЕВЫЙ БЕРЕГ</span>
             </div>
@@ -273,13 +288,13 @@
             <div class="howto">
               <div class="howto__art" aria-hidden="true"><span class="howto__people">●●●</span></div>
               <h3>Вози людей</h3>
-              <p>Довези пассажиров до конечной, сохрани маршрутку и уложись в смену. Три звезды — три условия.</p>
+              <p>У каждого пассажира своя остановка. Смотри «выходят N» и список салона — не проедь мимо.</p>
             </div>
           </div>
           <div class="howto__rules">
-            <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу.</p>
-            <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца смены.</p>
-            <p><b>Звёзды:</b> за пассажиров, состояние машины и запас времени. Подсказки — в HUD и на дороге.</p>
+            <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
+            <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца смены. Пропущенная остановка — жалоба.</p>
+            <p><b>Звёзды:</b> за пассажиров, состояние машины, запас времени и отсутствие жалоб. Подсказки — в HUD и на дороге.</p>
           </div>
           <button class="btn btn--primary modal__cta" data-close="howto" type="button">Всё ясно</button>
         </div>
@@ -294,6 +309,14 @@
             <label class="switch"><span>Музыка</span><input id="set-music" type="checkbox" checked /><i></i></label>
             <label class="switch"><span>Звуки</span><input id="set-sfx" type="checkbox" checked /><i></i></label>
             <label class="switch"><span>Меньше тряски</span><input id="set-calm" type="checkbox" /><i></i></label>
+          </div>
+          <div class="settings__actions">
+            <button id="btn-fullscreen" class="btn btn--ghost" type="button">
+              <span id="fullscreen-label">На весь экран</span>
+            </button>
+            <button id="btn-install-settings" class="btn btn--ghost" type="button" hidden>
+              Установить на телефон
+            </button>
           </div>
           <p class="modal__fine">Настройки сохраняются на этом устройстве.</p>
           <button class="btn btn--primary modal__cta" data-close="settings" type="button">Готово</button>
@@ -312,6 +335,11 @@
             город — это люди, которых нужно довезти домой.
           </p>
           <p class="modal__text">
+            В салоне — 24 пассажира со своими именами, репликами и остановками.
+            Зеркало показывает, кто едет; список салона — кому где выходить.
+            Игра ставится на телефон как PWA и работает офлайн.
+          </p>
+          <p class="modal__text">
             Вся графика и звук созданы специально для проекта. Шрифты — Onest и
             Unbounded под лицензией SIL OFL. Полный список технологий и
             ИИ-инструментов — в README репозитория.
@@ -321,10 +349,40 @@
         </div>
       </div>
 
-      <div id="rotate" class="rotate" aria-hidden="true">
+      <div id="modal-salon" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="salon-title">
+        <div class="modal__panel">
+          <button class="modal__close" data-close="salon" type="button" aria-label="Закрыть">×</button>
+          <p class="eyebrow">кто едет в 347-м</p>
+          <h2 id="salon-title">Салон</h2>
+          <div class="salon-list" id="salon-list"></div>
+          <p class="modal__fine" id="salon-fine">Салон пуст.</p>
+          <button id="btn-salon-close" class="btn btn--primary modal__cta" type="button">За руль</button>
+        </div>
+      </div>
+
+      <div id="modal-install" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="install-title">
+        <div class="modal__panel">
+          <button class="modal__close" data-close="install" type="button" aria-label="Закрыть">×</button>
+          <p class="eyebrow">игра как приложение</p>
+          <h2 id="install-title">На экран «Домой»</h2>
+          <p class="modal__text" id="install-copy">
+            Открой меню браузера и выбери «Установить приложение» или «Добавить на экран
+            „Домой“». Игра запустится без адресной строки — как обычное приложение.
+          </p>
+          <p class="modal__fine">
+            На iPhone: «Поделиться» → «На экран „Домой“». На Android: меню ⋮ → «Установить приложение».
+          </p>
+          <button id="btn-close-install" class="btn btn--primary modal__cta" type="button">Понятно</button>
+        </div>
+      </div>
+
+      <div id="rotate" class="rotate" role="dialog" aria-modal="true" aria-label="Разверни телефон" aria-hidden="true">
         <div class="rotate__phone">▭</div>
-        <p>Разверни телефон<br /><span>так удобнее держать руль</span></p>
-        <button id="btn-rotate-anyway" class="btn btn--ghost" type="button">Играть так</button>
+        <p>Разверни телефон<br /><span>в горизонтали видно дорогу</span></p>
+        <div class="rotate__actions">
+          <button id="btn-rotate-full" class="btn btn--primary" type="button">На весь экран</button>
+          <button id="btn-rotate-anyway" class="btn btn--ghost" type="button">Играть так</button>
+        </div>
       </div>
 
       <noscript>Для игры нужен JavaScript.</noscript>

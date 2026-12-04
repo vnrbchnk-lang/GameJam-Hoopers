@@ -1,4 +1,5 @@
-import { ROUTE, districtAt, totalWaiting } from './route';
+import { ROUTE, districtAt } from './route';
+import { buildRoster, rosterTotal } from './passengers';
 import type {
   GameEvent,
   GameState,
@@ -54,6 +55,8 @@ export class GameModel {
 
   private createState(seed: number): GameState {
     const firstStop = 0;
+    const queues = buildRoster(this.route, seed);
+    const waiting = rosterTotal(queues);
     return {
       phase: 'countdown',
       clock: this.route.startClock,
@@ -66,8 +69,8 @@ export class GameModel {
       condition: 100,
       onboard: 0,
       delivered: 0,
-      totalWaiting: totalWaiting(),
-      waitingLeft: totalWaiting(),
+      totalWaiting: waiting,
+      waitingLeft: waiting,
       money: 0,
       tips: 0,
       stopsServed: 0,
@@ -83,6 +86,11 @@ export class GameModel {
       missed: this.route.stops.map(() => false),
       hinted: this.route.stops.map(() => false),
       boardedAt: this.route.stops.map(() => 0),
+      queues,
+      onboardList: [],
+      deliveredList: [],
+      complaintList: [],
+      leftBehind: 0,
       nextStop: firstStop,
       tutorial: 0,
       tutorialDone: false,
@@ -237,14 +245,38 @@ export class GameModel {
       }
 
       if (s.z > stop.at + STOP_ZONE) {
-        s.missed[i] = true;
-        s.stopsMissed += 1;
-        s.events.push({ type: 'miss', stopIndex: i });
+        this.missStop(i);
         if (i === this.route.stops.length - 1) {
           this.arrive(true);
           return;
         }
         s.nextStop = this.findNextStop();
+      }
+    }
+  }
+
+  /** Остановка пропущена: ожидавшие остались, а тем, кому здесь выходить, — жалоба. */
+  private missStop(index: number): void {
+    const s = this.state;
+    s.missed[index] = true;
+    s.stopsMissed += 1;
+    s.events.push({ type: 'miss', stopIndex: index });
+
+    const queue = s.queues[index];
+    if (queue.length > 0) {
+      s.leftBehind += queue.length;
+      s.waitingLeft = Math.max(0, s.waitingLeft - queue.length);
+      s.queues[index] = [];
+      s.events.push({ type: 'leftBehind', stopIndex: index, count: queue.length });
+    }
+
+    const stranded = s.onboardList.filter((p) => p.to === index);
+    if (stranded.length > 0) {
+      s.onboardList = s.onboardList.filter((p) => p.to !== index);
+      s.onboard = s.onboardList.length;
+      s.complaintList.push(...stranded);
+      for (const passenger of stranded) {
+        s.events.push({ type: 'complaint', passenger, stopIndex: index });
       }
     }
   }
@@ -273,18 +305,37 @@ export class GameModel {
     const s = this.state;
     const b = s.boarding;
     if (!b) return;
-    const stop = this.route.stops[b.stopIndex];
 
-    const dropped = Math.min(s.onboard, stop.dropoff);
+    // Сначала выходят те, кому здесь выходить.
+    const droppedPeople = s.onboardList.filter((p) => p.to === b.stopIndex);
+    if (droppedPeople.length > 0) {
+      s.onboardList = s.onboardList.filter((p) => p.to !== b.stopIndex);
+      s.deliveredList.push(...droppedPeople);
+    }
+    const dropped = droppedPeople.length;
     const fare = dropped * this.route.fare * s.combo;
     s.delivered += dropped;
-    s.onboard -= dropped;
     s.money += fare;
 
-    const boarded = Math.min(stop.waiting, this.route.capacity - s.onboard);
-    s.onboard += boarded;
+    // Затем сажаем очередь, сколько влезет.
+    const queue = s.queues[b.stopIndex];
+    const room = Math.max(0, this.route.capacity - s.onboardList.length);
+    const boardedPeople = queue.splice(0, room);
+    s.onboardList.push(...boardedPeople);
+    const boarded = boardedPeople.length;
     s.waitingLeft = Math.max(0, s.waitingLeft - boarded);
     s.boardedAt[b.stopIndex] = boarded;
+
+    // Кто не влез — остаётся на остановке.
+    const left = queue.length;
+    if (left > 0) {
+      s.leftBehind += left;
+      s.waitingLeft = Math.max(0, s.waitingLeft - left);
+      queue.length = 0;
+      s.events.push({ type: 'leftBehind', stopIndex: b.stopIndex, count: left });
+    }
+
+    s.onboard = s.onboardList.length;
     s.served[b.stopIndex] = true;
     s.stopsServed += 1;
     s.events.push({
@@ -293,6 +344,8 @@ export class GameModel {
       boarded,
       dropped,
       perfect: b.perfect,
+      boardedPeople,
+      droppedPeople,
     });
 
     const isFinal = b.stopIndex === this.route.stops.length - 1;
@@ -319,18 +372,16 @@ export class GameModel {
   private arrive(skippedFinal: boolean): void {
     const s = this.state;
     if (s.phase === 'arrived' || s.phase === 'failed') return;
-    if (skippedFinal) {
-      const finalIndex = this.route.stops.length - 1;
-      if (!s.served[finalIndex]) {
-        s.missed[finalIndex] = true;
-        s.stopsMissed += 1;
-        s.events.push({ type: 'miss', stopIndex: finalIndex });
-      }
-    }
     const finalIndex = this.route.stops.length - 1;
+    if (skippedFinal) {
+      if (!s.missed[finalIndex]) this.missStop(finalIndex);
+    }
     s.served[finalIndex] = true;
-    const left = s.onboard;
+    const leftPeople = s.onboardList;
+    s.deliveredList.push(...leftPeople);
+    const left = leftPeople.length;
     s.delivered += left;
+    s.onboardList = [];
     s.onboard = 0;
     s.money += left * this.route.fare * s.combo;
     s.phase = 'arrived';
@@ -602,17 +653,29 @@ export class GameModel {
     let stars = 0;
     if (win) {
       stars = 1;
-      if (s.delivered >= 17 && s.condition >= 45) stars = 2;
-      if (s.delivered >= 21 && s.condition >= 65 && s.timeLeft >= 45) stars = 3;
+      if (s.delivered >= 16 && s.condition >= 45) stars = 2;
+      if (s.delivered >= 21 && s.condition >= 65 && s.timeLeft >= 45 && s.complaintList.length === 0) {
+        stars = 3;
+      }
     }
+    const complaints = s.complaintList.length;
     const score = Math.round(
       s.money +
         s.delivered * 22 +
         s.condition * 9 +
         s.timeLeft * 4 +
         s.perfectStops * 30 +
-        s.stopsServed * 12,
+        s.stopsServed * 12 -
+        complaints * 18 -
+        s.leftBehind * 4,
     );
+    const people = s.deliveredList.map((p) => ({
+      name: p.name,
+      kind: p.kind,
+      story: p.story,
+      named: p.named,
+    }));
+    people.sort((a, b) => Number(b.named) - Number(a.named));
     return {
       win,
       reason: s.failure,
@@ -625,6 +688,9 @@ export class GameModel {
       stopsServed: s.stopsServed,
       stopsMissed: s.stopsMissed,
       perfectStops: s.perfectStops,
+      complaints,
+      leftBehind: s.leftBehind,
+      people,
       stars,
       score,
     };

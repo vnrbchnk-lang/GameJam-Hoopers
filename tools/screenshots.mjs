@@ -31,6 +31,22 @@ await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout
 await page.waitForTimeout(1800);
 await page.screenshot({ path: path.join(out, '01-menu.png') });
 
+// OG-обложка 1200×630 из свежего меню.
+const cover = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+await cover.goto(pathToFileURL(path.join(out, '01-menu.png')).href, { waitUntil: 'load' });
+await cover.evaluate(() => {
+  document.body.style.margin = '0';
+  document.body.style.overflow = 'hidden';
+  document.body.style.background = '#080e16';
+  const img = document.querySelector('img');
+  if (img) {
+    img.style.cssText = 'display:block;width:100vw;height:100vh;object-fit:cover;object-position:50% 50%';
+  }
+});
+await cover.waitForTimeout(200);
+await cover.screenshot({ path: path.join(out, 'og-cover.png') });
+await cover.close();
+
 await page.click('#btn-start');
 await page.waitForTimeout(900);
 
@@ -49,6 +65,8 @@ await page.evaluate(() => {
   s.served = [false, false, false, false, false, false];
   s.missed = [false, false, false, false, false, false];
   s.nextStop = 0;
+  s.onboardList = s.queues.flat().filter((p) => p.from <= 1).slice(0, 6);
+  s.onboard = s.onboardList.length;
   s.traffic = [
     {
       id: 9001, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 720,
@@ -123,10 +141,66 @@ await page.evaluate(() => {
   s.stopsServed = 6;
   s.perfectStops = 4;
   s.stopsMissed = 0;
+  s.complaintList = [];
+  s.leftBehind = 0;
+  s.onboard = 0;
+  s.onboardList = [];
+  s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
   app.result();
 });
 await page.waitForTimeout(850);
 await page.screenshot({ path: path.join(out, '04-result.png') });
+
+// Телефон: landscape 844×390, живые кнопки, зеркало салона.
+const mobile = await browser.newContext({
+  viewport: { width: 844, height: 390 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+});
+await mobile.addInitScript(() => {
+  try {
+    HTMLElement.prototype.requestFullscreen = undefined;
+  } catch {
+    /* ignore */
+  }
+});
+const mp = await mobile.newPage();
+mp.on('pageerror', (e) => errors.push(e.message));
+mp.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text());
+});
+await mp.goto(pathToFileURL(dist).href, { waitUntil: 'load' });
+await mp.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
+await mp.waitForTimeout(900);
+await mp.click('#btn-start');
+await mp.waitForTimeout(500);
+await mp.evaluate(() => {
+  const s = window.__OMSK__.model.state;
+  s.z = 37_300;
+  s.speed = 10;
+  s.lane = 2;
+  s.laneFloat = 2;
+  s.laneTarget = 2;
+  s.served = [true, false, false, false, false, false];
+  s.nextStop = 1;
+  s.tutorialDone = true;
+  s.tutorial = 3;
+  s.onboardList = s.queues.flat().filter((p) => p.from === 0).slice(0, 4);
+  s.onboard = s.onboardList.length;
+  document.getElementById('toasts')?.replaceChildren();
+  const loc = document.getElementById('location');
+  if (loc) loc.style.opacity = '0';
+  document.getElementById('radio')?.classList.remove('is-on');
+  const hint = document.getElementById('hint');
+  if (hint) hint.style.display = 'none';
+});
+await mp.waitForTimeout(450);
+await mp.screenshot({ path: path.join(out, '05-mobile.png') });
+await mp.click('#btn-salon');
+await mp.waitForTimeout(450);
+await mp.screenshot({ path: path.join(out, '06-salon.png') });
+await mobile.close();
 
 await browser.close();
 if (errors.length) {

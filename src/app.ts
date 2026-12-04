@@ -2,7 +2,8 @@ import { AudioEngine, type MusicId } from './audio/audio';
 import { GameModel } from './game/model';
 import { Input } from './game/input';
 import { ROUTE, districtAt } from './game/route';
-import type { GameEvent, GameState } from './game/types';
+import { passengerKindLabel } from './game/passengers';
+import type { GameEvent, GameState, Passenger } from './game/types';
 import { Scene } from './render/scene';
 import { laneCenter } from './render/road';
 import {
@@ -11,6 +12,7 @@ import {
   formatMeters,
   formatMoney,
   formatTime,
+  pad2,
   plural,
 } from './utils/math';
 import { loadSave, resetSave, writeSave, type SaveData } from './utils/storage';
@@ -19,6 +21,11 @@ function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Не найден элемент #${id}`);
   return node as T;
+}
+
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
 type ScreenName = 'loading' | 'menu' | 'game' | 'result';
@@ -31,21 +38,29 @@ export class App {
   private save: SaveData;
   private screen: ScreenName = 'loading';
   private paused = false;
+  private uiPaused = false;
   private resultTimer = 0;
   private resultShown = false;
   private lastTutorialKey = '';
   private lastDistrict = '';
   private locationTimer = 0;
   private radioTimer = 0;
+  private salonTutorialTimer = 0;
   private rotateDismissed = false;
   private orientationBlocked = false;
   private toastTimeouts = new Set<number>();
   private lastFrame = performance.now();
+  private runSeed = 0;
+  private dailyRun = false;
+  private lastSalonSignature = '';
+  private installPrompt: InstallPromptEvent | null = null;
+  private standalone = false;
 
   private screens: Record<ScreenName, HTMLElement>;
   private hud: {
     stop: HTMLElement;
     distance: HTMLElement;
+    exit: HTMLElement;
     time: HTMLElement;
     timerFill: HTMLElement;
     timerLabel: HTMLElement;
@@ -58,6 +73,7 @@ export class App {
     district: HTMLElement;
   };
   private tutorialEl: HTMLElement;
+  private salonButton: HTMLElement;
   private radioEl: HTMLElement;
   private radioText: HTMLElement;
   private toastsEl: HTMLElement;
@@ -71,6 +87,8 @@ export class App {
 
   constructor() {
     this.save = loadSave();
+    this.standalone = this.detectStandalone();
+    document.body.classList.toggle('is-standalone', this.standalone);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       this.save.settings.calm = true;
     }
@@ -88,6 +106,7 @@ export class App {
     this.hud = {
       stop: el('hud-stop'),
       distance: el('hud-distance'),
+      exit: el('hud-exit'),
       time: el('hud-time'),
       timerFill: el('hud-timer-fill'),
       timerLabel: el('hud-timer-label'),
@@ -100,6 +119,7 @@ export class App {
       district: el('hud-district'),
     };
     this.tutorialEl = el('tutorial');
+    this.salonButton = el('btn-salon');
     this.radioEl = el('radio');
     this.radioText = el('radio-text');
     this.toastsEl = el('toasts');
@@ -120,6 +140,7 @@ export class App {
       stars: el('result-stars'),
       reason: el('result-reason'),
       stamp: el('result-stamp'),
+      people: el('result-people'),
       share: el('btn-share'),
       again: el('btn-again'),
       menu: el('btn-result-menu'),
@@ -128,14 +149,26 @@ export class App {
     this.bindUi();
     this.applySettings(false);
     this.updateSaveUi();
+    this.refreshInstallUi();
+    this.syncFullscreenUi();
+    const rotateFull = document.getElementById('btn-rotate-full');
+    const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+    const iphone = /iPhone|iPod/.test(navigator.userAgent);
+    if (iphone || (!root.requestFullscreen && !root.webkitRequestFullscreen)) {
+      if (rotateFull) rotateFull.hidden = true;
+      const fsBtn = document.getElementById('btn-fullscreen');
+      if (fsBtn) fsBtn.hidden = true;
+    }
     this.buildDots();
     this.loop();
   }
 
   async boot(): Promise<void> {
     const bar = el('load-bar');
+    const note = document.getElementById('load-note');
     const setProgress = (pct: number): void => {
       bar.style.width = `${clamp(pct, 0, 100)}%`;
+      if (note) note.textContent = pct < 26 ? 'прогреваем двигатель' : pct < 96 ? 'загружаем город и звук' : 'готово к рейсу';
     };
     setProgress(8);
     try {
@@ -163,6 +196,7 @@ export class App {
     this.showScreen('menu');
     this.audio.setMode('menu');
     this.updateSaveUi();
+    this.updateDailyLabel();
     this.checkOrientation();
     // Разблокируем звук при первом осознанном действии.
     const unlock = (): void => {
@@ -177,6 +211,7 @@ export class App {
 
   private bindUi(): void {
     el('btn-start').addEventListener('click', () => void this.startRun());
+    el('btn-daily').addEventListener('click', () => void this.startRun('daily'));
     el('btn-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-settings').addEventListener('click', () => this.openModal('modal-settings'));
     el('btn-about').addEventListener('click', () => this.openModal('modal-about'));
@@ -194,7 +229,7 @@ export class App {
     el('btn-resume').addEventListener('click', () => this.togglePause(false));
     el('btn-pause-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-quit').addEventListener('click', () => this.quitRun());
-    el('btn-again').addEventListener('click', () => void this.startRun());
+    el('btn-again').addEventListener('click', () => void this.startRun(this.dailyRun ? 'daily' : 'normal'));
     el('btn-result-menu').addEventListener('click', () => this.goMenu());
     el('btn-share').addEventListener('click', () => void this.share());
     el('btn-rotate-anyway').addEventListener('click', () => {
@@ -202,6 +237,33 @@ export class App {
       this.orientationBlocked = false;
       this.rotateEl.classList.remove('is-on');
       void this.audio.resume();
+    });
+    el('btn-rotate-full').addEventListener('click', () => void this.enterImmersive(true));
+    el('btn-fullscreen').addEventListener('click', () => void this.toggleFullscreen());
+    el('btn-install').addEventListener('click', () => void this.promptInstall());
+    el('btn-install-settings').addEventListener('click', () => void this.promptInstall());
+    el('btn-salon').addEventListener('click', () => this.openSalon());
+    el('btn-salon-close').addEventListener('click', () => this.closeModal('modal-salon'));
+    el('btn-close-install').addEventListener('click', () => this.closeModal('modal-install'));
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      this.installPrompt = event as InstallPromptEvent;
+      this.refreshInstallUi();
+    });
+    window.addEventListener('appinstalled', () => {
+      this.installPrompt = null;
+      this.save.installed = true;
+      writeSave(this.save);
+      this.refreshInstallUi();
+      this.showToast('Приложение на телефоне', 'good');
+    });
+    window.addEventListener('fullscreenchange', () => this.syncFullscreenUi());
+    window.addEventListener('orientationchange', () => window.setTimeout(() => this.checkOrientation(), 180));
+    window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', (e) => {
+      this.standalone = e.matches;
+      document.body.classList.toggle('is-standalone', this.standalone);
+      this.refreshInstallUi();
     });
     el('set-music').addEventListener('change', (e) => {
       this.save.settings.music = (e.target as HTMLInputElement).checked;
@@ -304,6 +366,161 @@ export class App {
     node.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  private detectStandalone(): boolean {
+    const media = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
+    const ios = Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+    return media || ios;
+  }
+
+  private isTouch(): boolean {
+    return window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  }
+
+  private isIos(): boolean {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent);
+  }
+
+  /** Полноэкранный режим и, где можно, фиксация горизонтали. Только по жесту. */
+  private async enterImmersive(force = false): Promise<void> {
+    if (!force && !this.isTouch()) return;
+    const root = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    try {
+      if (!document.fullscreenElement) {
+        if (root.requestFullscreen) await root.requestFullscreen({ navigationUI: 'hide' });
+        else if (root.webkitRequestFullscreen) await root.webkitRequestFullscreen();
+      }
+    } catch {
+      /* iOS Safari и некоторые WebView не дают fullscreen — не критично */
+    }
+    try {
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (value: string) => Promise<void>;
+      };
+      await orientation?.lock?.('landscape');
+    } catch {
+      /* ориентация остаётся свободной */
+    }
+    this.syncFullscreenUi();
+    window.setTimeout(() => this.checkOrientation(), 220);
+  }
+
+  private async toggleFullscreen(): Promise<void> {
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    await this.enterImmersive(true);
+  }
+
+  private syncFullscreenUi(): void {
+    const on = Boolean(document.fullscreenElement);
+    const label = document.getElementById('fullscreen-label');
+    if (label) label.textContent = on ? 'Выйти из полного экрана' : 'На весь экран';
+  }
+
+  private refreshInstallUi(): void {
+    const chip = document.getElementById('btn-install');
+    const settings = document.getElementById('btn-install-settings');
+    const installable = !this.standalone && (Boolean(this.installPrompt) || this.isIos());
+    if (chip) chip.hidden = !installable;
+    if (settings) {
+      settings.hidden = this.standalone;
+      settings.textContent = this.installPrompt ? 'Установить приложение' : 'Установить на телефон';
+    }
+  }
+
+  private async promptInstall(): Promise<void> {
+    if (this.standalone) {
+      this.showToast('Уже установлено на этом устройстве', 'good');
+      return;
+    }
+    if (this.installPrompt) {
+      const prompt = this.installPrompt;
+      this.installPrompt = null;
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          this.save.installed = true;
+          writeSave(this.save);
+        }
+      } catch {
+        /* ignore */
+      }
+      this.refreshInstallUi();
+      return;
+    }
+    this.openModal('modal-install');
+  }
+
+  private openSalon(): void {
+    this.renderSalon();
+    this.model.state.tutorial = 4;
+    this.model.state.tutorialDone = true;
+    this.salonTutorialTimer = 0;
+    this.uiPaused = true;
+    this.input.setEnabled(false);
+    this.openModal('modal-salon');
+  }
+
+  private renderSalon(): void {
+    const list = document.getElementById('salon-list');
+    const fine = document.getElementById('salon-fine');
+    if (!list) return;
+    const people = [...this.model.state.onboardList].sort((a, b) => a.to - b.to);
+    list.replaceChildren();
+    if (people.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'salon-empty';
+      empty.textContent = 'Салон пуст. Остановитесь у тротуара и посадите первых пассажиров.';
+      list.appendChild(empty);
+    } else {
+      for (const person of people) {
+        const row = this.salonRow(person);
+        if (person.to === this.model.state.nextStop) row.classList.add('is-next');
+        list.appendChild(row);
+      }
+    }
+    if (fine) {
+      fine.textContent = `Занято ${people.length} из ${ROUTE.capacity} мест. Ближайший выход — «${ROUTE.stops[this.model.state.nextStop]?.name ?? 'Левый берег'}».`;
+    }
+  }
+
+  private salonRow(person: Passenger): HTMLElement {
+    const row = document.createElement('div');
+    row.className = `salon-person salon-person--${person.kind}`;
+    const badge = document.createElement('i');
+    badge.className = 'salon-person__badge';
+    badge.textContent = passengerKindLabel(person.kind).slice(0, 2).toUpperCase();
+    const copy = document.createElement('div');
+    copy.className = 'salon-person__copy';
+    const name = document.createElement('b');
+    name.textContent = person.name;
+    const line = document.createElement('span');
+    line.textContent = person.line;
+    copy.append(name, line);
+    const to = document.createElement('em');
+    to.className = 'salon-person__to';
+    to.textContent = ROUTE.stops[person.to]?.name ?? 'Конечная';
+    row.append(badge, copy, to);
+    return row;
+  }
+
+  private buzz(pattern: number | number[]): void {
+    if (this.save.settings.calm || !this.isTouch()) return;
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      /* не поддерживается */
+    }
+  }
+
   private updateSaveUi(): void {
     const best = document.getElementById('menu-best');
     if (!best) return;
@@ -361,12 +578,15 @@ export class App {
     }
   }
 
-  private async startRun(): Promise<void> {
+  private async startRun(mode: 'normal' | 'daily' = 'normal'): Promise<void> {
     if (this.screen === 'loading') return;
+    void this.enterImmersive();
     this.closeAllModals();
-    const seed =
-      Number(new URLSearchParams(window.location.search).get('seed')) ||
-      ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+    const urlSeed = Number(new URLSearchParams(window.location.search).get('seed')) || 0;
+    const dailySeed = this.dailySeed();
+    const seed = urlSeed || (mode === 'daily' ? dailySeed : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
+    this.runSeed = seed >>> 0;
+    this.dailyRun = mode === 'daily' && !urlSeed;
     this.model.reset(seed);
     this.model.start();
     this.scene.snow.reset();
@@ -377,6 +597,8 @@ export class App {
     this.resultShown = false;
     this.lastTutorialKey = '';
     this.lastDistrict = '';
+    this.lastSalonSignature = '';
+    this.salonTutorialTimer = 0;
     this.input.clear();
     this.input.setEnabled(true);
     this.pauseModal.classList.remove('is-open');
@@ -386,12 +608,29 @@ export class App {
     this.showScreen('game');
     this.audio.setMode('game');
     this.audio.setDistrict('city');
+    void this.audio.ensureMusic('bridge');
+    void this.audio.ensureMusic('left');
     void this.audio.unlock();
     this.audio.play('whoosh', { volume: 0.4 });
     this.updateHud();
     this.showLocation('ЛЮБИНСКИЙ ПРОСПЕКТ', 'исторический центр', 3.4);
-    this.showToast('Смена началась. Довезём всех.', 'good');
+    this.showToast(
+      this.dailyRun ? 'Рейс дня. У всех сегодня те же пассажиры и дорога.' : 'Смена началась. Довезём всех.',
+      'good',
+    );
     el<HTMLButtonElement>('btn-again').blur();
+  }
+
+  private dailySeed(): number {
+    const d = new Date();
+    return Number(`${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`) >>> 0;
+  }
+
+  private updateDailyLabel(): void {
+    const label = document.getElementById('daily-date');
+    if (!label) return;
+    const d = new Date();
+    label.textContent = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}`;
   }
 
   private quitRun(): void {
@@ -429,7 +668,7 @@ export class App {
     this.lastFrame = now;
     if (this.screen === 'game') {
       const state = this.model.state;
-      if (!this.paused && !this.orientationBlocked) {
+      if (!this.paused && !this.uiPaused && !this.orientationBlocked) {
         const events = this.model.update(dt, {
           lane: this.input.consumeLane(),
           brake: this.input.brake,
@@ -488,12 +727,24 @@ export class App {
         case 'board': {
           this.audio.play('door', { volume: 0.55, pan: 0.2 });
           window.setTimeout(() => this.audio.play('coin', { volume: 0.42, pan: 0.25 }), 420);
-          this.scene.effects.text(px + 10, py - 100, `+${ev.boarded}`, '#f5c451', 22);
-          const bits: string[] = [];
-          if (ev.dropped > 0) bits.push(`вышли ${ev.dropped}`);
-          bits.push(`сели ${ev.boarded}`);
-          this.showToast(bits.join(' · '), 'good');
-          if (ev.perfect) this.showToast('Идеальная остановка', 'good');
+          this.buzz(ev.perfect ? [10, 40, 18] : 12);
+          if (ev.dropped > 0) {
+            this.scene.effects.text(px + 40, py - 116, `−${ev.dropped}`, '#7fd6a8', 17);
+          }
+          if (ev.boarded > 0) {
+            this.scene.effects.text(px + 10, py - 100, `+${ev.boarded}`, '#f5c451', 22);
+          }
+          this.announceBoard(ev);
+          break;
+        }
+        case 'leftBehind': {
+          this.showToast(`Не все влезли: ${ev.count} ${plural(ev.count, ['человек остался', 'человека остались', 'человек остались'])}`, 'bad');
+          break;
+        }
+        case 'complaint': {
+          this.audio.play('bell', { volume: 0.3, rate: 0.68 });
+          this.showToast(`${ev.passenger.name} не доехал(а): жалоба`, 'bad');
+          this.buzz([16, 50, 16]);
           break;
         }
         case 'tip': {
@@ -541,12 +792,34 @@ export class App {
     }
   }
 
+  private announceBoard(ev: Extract<GameEvent, { type: 'board' }>): void {
+    const namedOut = ev.droppedPeople.filter((p) => p.named);
+    if (namedOut.length > 0) {
+      const first = namedOut[0];
+      this.showToast(`${first.name}: «${first.thanks}»`, 'good');
+    } else if (ev.dropped > 0) {
+      this.showToast(`Вышли ${ev.dropped} ${plural(ev.dropped, ['пассажир', 'пассажира', 'пассажиров'])}`, 'good');
+    }
+    const namedIn = ev.boardedPeople.filter((p) => p.named);
+    if (namedIn.length > 0) {
+      const first = namedIn[0];
+      const rest = namedIn.length - 1;
+      this.showToast(`${first.name}: «${first.line}»${rest > 0 ? ` и ещё ${rest}` : ''}`, 'good');
+    } else if (ev.boarded > 0) {
+      this.showToast(`Сели ${ev.boarded} ${plural(ev.boarded, ['пассажир', 'пассажира', 'пассажиров'])}`, 'good');
+    }
+    if (ev.perfect) this.showToast('Идеальная остановка. Чаевые в кармане', 'good');
+  }
+
   private updateHud(): void {
     const s = this.model.state;
     const stop = ROUTE.stops[clamp(s.nextStop, 0, ROUTE.stops.length - 1)] ?? ROUTE.stops[0];
     const dist = Math.max(0, stop.at - s.z);
     this.hud.stop.textContent = stop.name;
     this.hud.distance.textContent = formatMeters(dist);
+    const exits = s.onboardList.filter((p) => p.to === s.nextStop).length;
+    this.hud.exit.textContent = exits > 0 ? `выходят ${exits}` : '';
+    this.hud.exit.classList.toggle('is-on', exits > 0);
     this.hud.time.textContent = formatClock(s.clock);
     this.hud.timerLabel.textContent = formatTime(s.timeLeft);
     this.hud.speed.textContent = `${Math.round(s.speed)} км/ч`;
@@ -554,6 +827,12 @@ export class App {
     this.hud.timerFill.style.width = `${clamp((s.timeLeft / ROUTE.duration) * 100, 0, 100)}%`;
     this.hud.timerFill.style.background = s.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.hud.seats.textContent = `${s.onboard}/${ROUTE.capacity}`;
+    this.salonButton.classList.toggle('is-highlight', s.tutorial === 3 && !s.tutorialDone);
+    const salonSig = `${s.onboard}:${s.nextStop}:${s.onboardList.map((p) => p.id).join(',')}`;
+    if (salonSig !== this.lastSalonSignature) {
+      this.lastSalonSignature = salonSig;
+      if (document.getElementById('modal-salon')?.classList.contains('is-open')) this.renderSalon();
+    }
     this.hud.condition.textContent = String(Math.round(s.condition));
     this.hud.condition.style.color = s.condition < 35 ? 'var(--red-2)' : '';
     this.hud.money.textContent = Math.round(s.money).toLocaleString('ru-RU');
@@ -591,17 +870,22 @@ export class App {
     }
     if (s.tutorial === 0 && s.runTime > 7) s.tutorial = 1;
     if (s.tutorial === 1 && s.runTime > 14) s.tutorial = 2;
-    if (s.tutorial >= 3) {
+    if (s.tutorial >= 4) {
       s.tutorialDone = true;
       this.tutorialEl.classList.remove('is-on');
       this.tutorialEl.innerHTML = '';
       this.lastTutorialKey = 'off';
       return;
     }
+    if (s.tutorial === 3 && this.salonTutorialTimer <= 0) this.salonTutorialTimer = 8;
     const firstStop = ROUTE.stops[0];
     const past = firstStop.at - s.z;
-    const step = s.tutorial === 2 && past < 9500 ? 2 : Math.min(1, s.tutorial);
-    const visible = step === 2 ? past < 9500 && past > -900 : true;
+    const step = s.tutorial === 3
+      ? 3
+      : s.tutorial === 2 && past < 9500
+        ? 2
+        : Math.min(1, s.tutorial);
+    const visible = step === 3 ? true : step === 2 ? past < 9500 && past > -900 : true;
     const key = visible ? `t${step}` : 'off';
     if (key === this.lastTutorialKey) {
       this.tutorialEl.classList.toggle('is-on', visible);
@@ -617,7 +901,9 @@ export class App {
         ? { n: 1, t: 'Держи полосу', p: '↑ ↓ (или W S) — перестроиться. Держись подальше от ям и тихоходов.' }
         : step === 1
           ? { n: 2, t: 'Тормози заранее', p: 'Space — тормоз. Перед остановкой сбрось скорость ниже 30.' }
-          : { n: 3, t: 'Первый пассажир', p: 'Прижмись к тротуару (↓) и остановись в жёлтом кармане.' };
+          : step === 2
+            ? { n: 3, t: 'Первый пассажир', p: 'Прижмись к тротуару (↓) и остановись в жёлтом кармане.' }
+            : { n: 4, t: 'Кто едет?', p: 'Нажми «салон» в HUD: имена, адреса и кто выходит на следующей.' };
     this.tutorialEl.innerHTML = `
       <div class="tutorial__card">
         <div class="tutorial__num">${data.n}</div>
@@ -627,12 +913,19 @@ export class App {
     this.tutorialEl.classList.add('is-on');
     this.tutorialEl.querySelector('.tutorial__skip')?.addEventListener('click', () => {
       this.model.state.tutorialDone = true;
-      this.model.state.tutorial = 3;
+      this.model.state.tutorial = 4;
       this.tutorialEl.classList.remove('is-on');
     });
   }
 
   private updateTimers(dt: number): void {
+    if (this.salonTutorialTimer > 0) {
+      this.salonTutorialTimer -= dt;
+      if (this.salonTutorialTimer <= 0) {
+        this.model.state.tutorial = 4;
+        this.model.state.tutorialDone = true;
+      }
+    }
     if (this.locationTimer > 0) {
       this.locationTimer -= dt;
       if (this.locationTimer <= 0) this.locationEl.classList.remove('is-on');
@@ -691,11 +984,11 @@ export class App {
     writeSave(this.save);
     this.updateSaveUi();
 
-    let kicker = 'СМЕНА ЗАКРЫТА';
+    let kicker = this.dailyRun ? 'РЕЙС ДНЯ ЗАКРЫТ' : 'СМЕНА ЗАКРЫТА';
     let headline = 'Водитель 347-го довёз город';
     let sub = 'Пассажиры расходятся по домам. Диспетчер ставит чайник.';
     if (!res.win) {
-      kicker = 'СМЕНА СОРВАНА';
+      kicker = this.dailyRun ? 'РЕЙС ДНЯ СОРВАН' : 'СМЕНА СОРВАНА';
       headline = 'Смена, которую лучше забыть';
       sub = res.reason ?? 'Что-то пошло не так.';
     } else if (res.stars === 3) {
@@ -703,10 +996,14 @@ export class App {
       sub = 'Идеальная смена: маршрутка цела, пассажиры доставлены, чай ещё горячий.';
     } else if (res.stars === 2) {
       headline = 'Весь город говорит о 347-м';
-      sub = 'Пара ям и снег на крыше, но рейс доведён до конца.';
+      sub = res.complaints > 0
+        ? 'Рейс доведён до конца, но не все вышли там, где просили.'
+        : 'Пара ям и снег на крыше, но рейс доведён до конца.';
     } else {
       headline = '347-й доехал. Не без приключений';
-      sub = 'Конечная есть. Осталось выспаться и подкрасить бампер.';
+      sub = res.complaints > 0
+        ? 'Конечная есть. Жалобы в диспетчерской уже лежат.'
+        : 'Конечная есть. Осталось выспаться и подкрасить бампер.';
     }
     this.resultEls.kicker.textContent = kicker;
     this.resultEls.headline.textContent = headline;
@@ -719,27 +1016,65 @@ export class App {
     for (let i = 0; i < stars.length; i += 1) {
       (stars[i] as HTMLElement).classList.toggle('is-on', i < res.stars);
     }
+    this.resultEls.people.replaceChildren();
+    const faces = res.people.slice(0, 3);
+    for (const person of faces) {
+      const row = document.createElement('div');
+      row.className = 'paper__person';
+      const name = document.createElement('b');
+      name.textContent = person.name;
+      const story = document.createElement('span');
+      story.textContent = person.story;
+      row.append(name, story);
+      this.resultEls.people.appendChild(row);
+    }
+    if (faces.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'paper__person paper__person--empty';
+      empty.textContent = res.win ? 'В этот раз никто не доехал до своей остановки.' : 'Салон опустел раньше конечной.';
+      this.resultEls.people.appendChild(empty);
+    }
     const missed = res.stopsMissed;
+    const complaintBit = res.complaints > 0
+      ? ` · ${res.complaints} ${plural(res.complaints, ['жалоба', 'жалобы', 'жалоб'])}`
+      : '';
+    const leftBit = res.leftBehind > 0
+      ? ` · ${res.leftBehind} ${plural(res.leftBehind, ['остался на остановке', 'остались на остановке', 'остались на остановке'])}`
+      : '';
     this.resultEls.reason.textContent = res.win
-      ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''} · рейтинг ${res.score}`
+      ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''}${complaintBit}${leftBit} · рейтинг ${res.score}`
       : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} · рейтинг ${res.score}`;
     this.resultEls.stamp.classList.toggle('is-on', newRecord);
     if (newRecord) this.resultEls.stamp.textContent = 'ЛИЧНЫЙ РЕКОРД';
     this.resultEls.share.textContent = 'Поделиться';
     this.showScreen('result');
+    this.screens.result.scrollTop = 0;
     this.audio.setMode('result');
     this.audio.setDistrict('city');
     this.audio.play(res.win ? 'star' : 'fail', { volume: 0.45 });
     window.setTimeout(() => {
-      if (this.screen === 'result') el<HTMLButtonElement>('btn-again').focus();
+      if (this.screen === 'result') el<HTMLButtonElement>('btn-again').focus({ preventScroll: true });
     }, 450);
   }
 
   private async share(): Promise<void> {
     const res = this.model.getResult();
-    const text = `«ОМСК 347» — ${res.win ? 'смена закрыта' : 'смена сорвана'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск\nhttps://vnrbchnk-lang.github.io/GameJam-Hoopers/`;
+    const canonical = 'https://vnrbchnk-lang.github.io/GameJam-Hoopers/';
+    const seedUrl = window.location.protocol === 'file:'
+      ? `${canonical}?seed=${this.runSeed}`
+      : `${window.location.origin}${window.location.pathname}?seed=${this.runSeed}`;
+    const text = `«ОМСК 347» — ${res.win ? 'смена закрыта' : 'смена сорвана'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск`;
+    this.resultEls.share.textContent = 'Поделиться';
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'ОМСК 347 — вечерний рейс', text, url: seedUrl });
+        return;
+      } catch {
+        /* пользователь отменил — предложим копию */
+      }
+    }
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(`${text}\n${seedUrl}`);
       this.resultEls.share.textContent = 'Скопировано';
       window.setTimeout(() => {
         this.resultEls.share.textContent = 'Поделиться';
@@ -771,10 +1106,20 @@ export class App {
 
   private closeModal(id: string): void {
     document.getElementById(id)?.classList.remove('is-open');
+    if (id === 'modal-salon') this.resumeFromUi();
   }
 
   private closeAllModals(): void {
     document.querySelectorAll('.modal').forEach((m) => m.classList.remove('is-open'));
+    this.resumeFromUi();
+  }
+
+  private resumeFromUi(): void {
+    if (!this.uiPaused) return;
+    this.uiPaused = false;
+    if (this.screen === 'game' && !this.paused && !this.orientationBlocked) {
+      this.input.setEnabled(true);
+    }
   }
 
   private anyModalOpen(): boolean {
@@ -785,6 +1130,7 @@ export class App {
     const blocked = this.screen === 'game' && this.scene.view.isPortrait() && !this.rotateDismissed;
     this.orientationBlocked = blocked;
     this.rotateEl.classList.toggle('is-on', blocked);
+    this.rotateEl.setAttribute('aria-hidden', String(!blocked));
     if (blocked) void this.audio.pause();
     else if (this.screen === 'game' && !this.paused) void this.audio.resume();
   }

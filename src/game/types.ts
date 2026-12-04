@@ -1,23 +1,43 @@
 export type DistrictId = 'center' | 'bridge' | 'left';
 
-export interface StopDef {
-  id: string;
-  name: string;
-  short: string;
-  /** Позиция вдоль маршрута, в дорожных пикселях. */
-  at: number;
-  waiting: number;
-  dropoff: number;
-  blurb: string;
-  crowd: PassengerKind[];
-}
-
 export type PassengerKind =
   | 'student'
   | 'worker'
   | 'babushka'
   | 'musician'
   | 'cat';
+
+export interface Passenger {
+  id: string;
+  kind: PassengerKind;
+  name: string;
+  /** Реплика при посадке. */
+  line: string;
+  /** Реплика при выходе. */
+  thanks: string;
+  /** Строка для финальной газеты. */
+  story: string;
+  /** Индекс остановки, где садится. */
+  from: number;
+  /** Индекс остановки, где выходит. */
+  to: number;
+  /** Сквозной персонаж с именем и историей. */
+  named: boolean;
+}
+
+export interface StopDef {
+  id: string;
+  name: string;
+  short: string;
+  /** Позиция вдоль маршрута, в дорожных пикселях. */
+  at: number;
+  /** Id именных пассажиров из каталога CAST. */
+  cast: string[];
+  /** Сколько безымянных пассажиров добавляет генератор. */
+  extra: number;
+  blurb: string;
+  crowd: PassengerKind[];
+}
 
 export interface DistrictDef {
   id: DistrictId;
@@ -111,6 +131,13 @@ export interface GameState {
   missed: boolean[];
   hinted: boolean[];
   boardedAt: number[];
+  /** Очереди ожидающих на остановках. Опустошаются по мере посадки. */
+  queues: Passenger[][];
+  onboardList: Passenger[];
+  deliveredList: Passenger[];
+  complaintList: Passenger[];
+  /** Не влезли в салон или остались на пропущенной остановке. */
+  leftBehind: number;
   nextStop: number;
   tutorial: number;
   tutorialDone: boolean;
@@ -130,7 +157,9 @@ export type GameEvent =
   | { type: 'collision'; car: TrafficCar }
   | { type: 'pothole'; hazard: Hazard }
   | { type: 'ice' }
-  | { type: 'board'; stopIndex: number; boarded: number; dropped: number; perfect: boolean }
+  | { type: 'board'; stopIndex: number; boarded: number; dropped: number; perfect: boolean; boardedPeople: Passenger[]; droppedPeople: Passenger[] }
+  | { type: 'leftBehind'; stopIndex: number; count: number }
+  | { type: 'complaint'; passenger: Passenger; stopIndex: number }
   | { type: 'miss'; stopIndex: number }
   | { type: 'tip'; amount: number }
   | { type: 'radio'; text: string }
@@ -139,6 +168,13 @@ export type GameEvent =
   | { type: 'fail'; reason: string }
   | { type: 'milestone'; z: number }
   | { type: 'hint'; text: string };
+
+export interface ResultPerson {
+  name: string;
+  kind: PassengerKind;
+  story: string;
+  named: boolean;
+}
 
 export interface RunResult {
   win: boolean;
@@ -152,6 +188,9 @@ export interface RunResult {
   stopsServed: number;
   stopsMissed: number;
   perfectStops: number;
+  complaints: number;
+  leftBehind: number;
+  people: ResultPerson[];
   stars: number;
   score: number;
 }

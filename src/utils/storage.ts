@@ -11,6 +11,7 @@ export interface SaveData {
   bestMoney: number;
   runs: number;
   completed: boolean;
+  installed: boolean;
   settings: Settings;
 }
 
@@ -23,6 +24,7 @@ const DEFAULTS: SaveData = {
   bestMoney: 0,
   runs: 0,
   completed: false,
+  installed: false,
   settings: { music: true, sfx: true, calm: false },
 };
 

@@ -15,6 +15,23 @@ if (!fs.existsSync(dist)) {
   console.error('Нет dist/index.html. Сначала: npm run build');
   process.exit(1);
 }
+const manifestPath = path.join(root, 'dist', 'manifest.webmanifest');
+if (!fs.existsSync(manifestPath)) {
+  console.error('Нет dist/manifest.webmanifest. Сначала: npm run build');
+  process.exit(1);
+}
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+if (manifest.orientation !== 'landscape' || !Array.isArray(manifest.icons) || manifest.icons.length < 2) {
+  console.error('Манифест PWA неполный');
+  process.exit(1);
+}
+for (const icon of manifest.icons) {
+  const iconPath = path.join(root, 'dist', icon.src.replace(/^\.\//, ''));
+  if (!fs.existsSync(iconPath)) {
+    console.error(`Нет иконки ${icon.src}`);
+    process.exit(1);
+  }
+}
 const url = pathToFileURL(dist).href;
 let failed = 0;
 
@@ -54,11 +71,21 @@ async function run(name, browserType, viewport, options = {}) {
     });
     if (!boarded.served || boarded.onboard <= 0) throw new Error('посадка не сработала');
 
-    await page.keyboard.press('Escape');
+    await page.click('#btn-salon');
+    await page.waitForTimeout(250);
+    const salon = await page.evaluate(() => ({
+      open: document.getElementById('modal-salon').classList.contains('is-open'),
+      rows: document.querySelectorAll('#salon-list .salon-person').length,
+    }));
+    if (!salon.open || salon.rows <= 0) throw new Error('салон не открылся');
+    await page.click('#btn-salon-close');
+    await page.waitForTimeout(200);
+
+    await page.click('#btn-pause');
     await page.waitForTimeout(250);
     const paused = await page.evaluate(() => document.getElementById('pause').classList.contains('is-open'));
     if (!paused) throw new Error('пауза не открылась');
-    await page.keyboard.press('Escape');
+    await page.click('#btn-resume');
     await page.waitForTimeout(250);
 
     await page.evaluate(() => {
@@ -74,14 +101,21 @@ async function run(name, browserType, viewport, options = {}) {
       s.stopsServed = 6;
       s.perfectStops = 4;
       s.stopsMissed = 0;
+      s.complaintList = [];
+      s.leftBehind = 0;
+      s.onboard = 0;
+      s.onboardList = [];
+      s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
       app.result();
     });
     await page.waitForTimeout(600);
     const result = await page.evaluate(() => ({
       active: document.getElementById('screen-result').classList.contains('is-active'),
       stars: [...document.querySelectorAll('#result-stars i')].filter((e) => e.classList.contains('is-on')).length,
+      people: document.querySelectorAll('#result-people .paper__person').length,
     }));
     if (!result.active || result.stars < 1) throw new Error('итоговый экран не открылся');
+    if (result.people < 1) throw new Error('истории пассажиров не попали в газету');
 
     const fps = await page.evaluate(
       () =>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameModel } from './model';
 import { ROUTE, districtAt, totalWaiting } from './route';
+import { buildRoster } from './passengers';
+import type { Passenger } from './types';
 import { plural } from '../utils/math';
 
 function model(): GameModel {
@@ -16,12 +18,38 @@ function step(m: GameModel, seconds: number, lane = 0, brake = false): void {
   }
 }
 
+function person(partial: Partial<Passenger> & Pick<Passenger, 'id' | 'name'>): Passenger {
+  return {
+    kind: 'worker',
+    line: 'Реплика',
+    thanks: 'Спасибо',
+    story: 'История',
+    from: 0,
+    to: 1,
+    named: false,
+    ...partial,
+  };
+}
+
+
 describe('route', () => {
   it('has a full campaign route', () => {
     expect(ROUTE.stops).toHaveLength(6);
     expect(ROUTE.districts).toHaveLength(3);
     expect(ROUTE.stops[0].at).toBeLessThan(ROUTE.stops[1].at);
     expect(totalWaiting()).toBe(24);
+  });
+
+  it('builds the same roster for the same seed and different people for another', () => {
+    const a = buildRoster(ROUTE, 42);
+    const b = buildRoster(ROUTE, 42);
+    const c = buildRoster(ROUTE, 43);
+    const names = (roster: Passenger[][]): string => roster.flat().map((p) => `${p.name}:${p.to}`).join('|');
+    expect(names(a)).toBe(names(b));
+    expect(names(a)).not.toBe(names(c));
+    expect(a.flat()).toHaveLength(24);
+    expect(a[0].map((p) => p.name)).toContain('Нина Петровна');
+    expect(a.flat().every((p) => p.to > p.from)).toBe(true);
   });
 
   it('maps districts by distance', () => {
@@ -58,7 +86,66 @@ describe('game model', () => {
     expect(m.state.served[0]).toBe(true);
     expect(m.state.onboard).toBeLessThanOrEqual(ROUTE.capacity);
     expect(m.state.onboard).toBeGreaterThan(0);
+    expect(m.state.onboardList).toHaveLength(m.state.onboard);
+    expect(m.state.onboardList[0].name).toBe('Нина Петровна');
+    expect(m.state.queues[0]).toHaveLength(0);
     expect(m.state.nextStop).toBe(1);
+  });
+
+  it('lets passengers off at their own stop and charges the fare', () => {
+    const m = model();
+    const drop = person({ id: 'test-drop', name: 'Тестовый пассажир', from: 0, to: 1 });
+    const stay = person({ id: 'test-stay', name: 'Остаётся', from: 1, to: 3 });
+    m.state.onboardList = [drop, stay];
+    m.state.onboard = 2;
+    m.state.money = 0;
+    m.state.combo = 2;
+    m.state.served = [true, false, false, false, false, false];
+    m.state.nextStop = 1;
+    // Вторая остановка: сначала выходит drop, затем садится очередь.
+    m.state.z = ROUTE.stops[1].at - 100;
+    m.state.speed = 10;
+    m.state.lane = 2;
+    m.state.laneFloat = 2;
+    m.state.laneTarget = 2;
+    m.update(1 / 60, { lane: 0, brake: true });
+    step(m, 1.8, 0, true);
+    expect(m.state.delivered).toBe(1);
+    expect(m.state.onboardList.some((p) => p.id === 'test-drop')).toBe(false);
+    expect(m.state.onboardList.some((p) => p.id === 'test-stay')).toBe(true);
+    expect(m.state.money).toBeGreaterThanOrEqual(ROUTE.fare);
+  });
+
+  it('leaves people behind when the salon is full', () => {
+    const m = model();
+    m.state.onboardList = Array.from({ length: ROUTE.capacity }, (_, i) =>
+      person({ id: `full-${i}`, name: `Полный ${i}`, from: 1, to: 2 }),
+    );
+    m.state.onboard = ROUTE.capacity;
+    m.state.z = ROUTE.stops[0].at - 100;
+    m.state.speed = 10;
+    m.state.lane = 2;
+    m.state.laneFloat = 2;
+    m.state.laneTarget = 2;
+    m.update(1 / 60, { lane: 0, brake: true });
+    step(m, 1.8, 0, true);
+    expect(m.state.onboard).toBe(ROUTE.capacity);
+    expect(m.state.leftBehind).toBeGreaterThan(0);
+  });
+
+  it('files a complaint when a passenger is carried past their stop', () => {
+    const m = model();
+    m.state.onboardList = [person({ id: 'late', name: 'Опоздавший', from: 0, to: 0 })];
+    m.state.onboard = 1;
+    m.state.z = ROUTE.stops[0].at + 1400;
+    m.state.speed = 60;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.missed[0]).toBe(true);
+    expect(m.state.onboard).toBe(0);
+    expect(m.state.complaintList.map((p) => p.id)).toContain('late');
+    expect(m.state.events.some((e) => e.type === 'complaint')).toBe(true);
   });
 
   it('marks a stop missed and points to the next one', () => {
@@ -151,7 +238,8 @@ describe('game model', () => {
     m.state.lane = 2;
     m.state.laneFloat = 2;
     m.state.laneTarget = 2;
-    m.state.onboard = 14;
+    m.state.onboardList = [person({ id: 'final-one', name: 'До конечной', from: 0, to: 5 })];
+    m.state.onboard = 1;
     m.state.delivered = 8;
     m.state.condition = 90;
     m.state.perfectStops = 5;
@@ -159,8 +247,35 @@ describe('game model', () => {
     expect(m.state.phase).toBe('arrived');
     const result = m.getResult();
     expect(result.win).toBe(true);
-    expect(result.delivered).toBe(22);
+    expect(result.delivered).toBe(9);
+    expect(result.people.map((p) => p.name)).toContain('До конечной');
     expect(result.stars).toBeGreaterThanOrEqual(1);
+  });
+
+  it('can deliver the whole route when every stop is served', () => {
+    const m = model();
+    m.state.traffic = [];
+    m.state.hazards = [];
+    for (let i = 0; i < ROUTE.stops.length; i += 1) {
+      const stop = ROUTE.stops[i];
+      m.state.served = m.state.served.map((v, idx) => (idx < i ? true : v));
+      m.state.nextStop = i;
+      m.state.z = stop.at - 100;
+      m.state.speed = 10;
+      m.state.lane = 2;
+      m.state.laneFloat = 2;
+      m.state.laneTarget = 2;
+      m.update(1 / 60, { lane: 0, brake: true });
+      step(m, 1.9, 0, true);
+      m.state.traffic = [];
+      m.state.hazards = [];
+    }
+    expect(m.state.phase).toBe('arrived');
+    const result = m.getResult();
+    expect(result.delivered).toBe(24);
+    expect(result.complaints).toBe(0);
+    expect(result.leftBehind).toBe(0);
+    expect(result.stars).toBe(3);
   });
 
   it('never produces NaN during a long simulation', () => {

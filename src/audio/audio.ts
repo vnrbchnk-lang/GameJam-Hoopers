@@ -67,6 +67,25 @@ const URLS: Record<string, string> = {
 };
 
 const MUSIC_IDS: MusicId[] = ['city', 'bridge', 'left'];
+const SFX_KEYS: SfxId[] = [
+  'horn',
+  'horn2',
+  'brake',
+  'door',
+  'bell',
+  'coin',
+  'crash',
+  'thud',
+  'skid',
+  'click',
+  'radio',
+  'arrive',
+  'fail',
+  'star',
+  'whoosh',
+];
+// В меню нужен только городской трек. Остальные районы догружаются по пути.
+const BASE_KEYS = ['city', 'engine', 'wind', ...SFX_KEYS];
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -78,6 +97,7 @@ export class AudioEngine {
   private compressor: DynamicsCompressorNode | null = null;
   private buffers = new Map<string, AudioBuffer>();
   private tracks = new Map<MusicId, Track>();
+  private musicLoading = new Map<MusicId, Promise<void>>();
   private sfx = new Map<SfxId, AudioBuffer>();
   private engineSource: AudioBufferSourceNode | null = null;
   private windSource: AudioBufferSourceNode | null = null;
@@ -122,7 +142,7 @@ export class AudioEngine {
     this.windBus.gain.value = 0.0;
     this.windBus.connect(this.master);
 
-    const keys = Object.keys(URLS);
+    const keys = BASE_KEYS;
     let done = 0;
     const total = keys.length;
     await Promise.all(
@@ -144,20 +164,59 @@ export class AudioEngine {
     for (const id of MUSIC_IDS) {
       const b = this.buffers.get(id);
       if (!b) continue;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      gain.connect(this.musicBus);
-      const source = ctx.createBufferSource();
-      source.buffer = b;
-      source.loop = true;
-      source.connect(gain);
-      this.tracks.set(id, { buffer: b, source, gain });
+      this.createTrack(id, b);
     }
-    for (const key of ['horn', 'horn2', 'brake', 'door', 'bell', 'coin', 'crash', 'thud', 'skid', 'click', 'radio', 'arrive', 'fail', 'star', 'whoosh'] as SfxId[]) {
+    for (const key of SFX_KEYS) {
       const b = this.buffers.get(key);
       if (b) this.sfx.set(key, b);
     }
     this.prepareLoops();
+  }
+
+  private createTrack(id: MusicId, buffer: AudioBuffer): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicBus || this.tracks.has(id)) return;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(this.musicBus);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(gain);
+    this.tracks.set(id, { buffer, source, gain });
+    if (this.started) {
+      try {
+        source.start(0);
+      } catch {
+        /* already started */
+      }
+    }
+  }
+
+  /** Догрузка музыки района без блокировки старта игры. */
+  ensureMusic(id: MusicId): Promise<void> {
+    if (!this.ctx) return Promise.resolve();
+    if (this.tracks.has(id)) return Promise.resolve();
+    const pending = this.musicLoading.get(id);
+    if (pending) return pending;
+    const ctx = this.ctx;
+    const task = (async () => {
+      try {
+        const res = await fetch(URLS[id]);
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.arrayBuffer();
+        const buffer = await ctx.decodeAudioData(data.slice(0));
+        this.buffers.set(id, buffer);
+        this.createTrack(id, buffer);
+        this.applyMix(1.2);
+      } catch {
+        /* трек не загрузился — играем без него */
+      } finally {
+        this.musicLoading.delete(id);
+      }
+    })();
+    this.musicLoading.set(id, task);
+    return task;
   }
 
   private prepareLoops(): void {

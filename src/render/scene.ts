@@ -1,4 +1,4 @@
-import type { GameState } from '../game/types';
+import type { GameState, Passenger, PassengerKind } from '../game/types';
 import { districtAt, ROUTE } from '../game/route';
 import { clamp, smoothstep, makeRng } from '../utils/math';
 import { CanvasView } from './view';
@@ -20,7 +20,7 @@ import { drawTrafficCar, drawVan } from './vehicles';
 import { drawStopBack, drawStopPeople, drawPassengerSprite } from './people';
 import { drawSidewalkProps } from './props';
 import { Snow, Effects, drawSpeedLines } from './effects';
-import { PALETTES, rgba } from './theme';
+import { PALETTES, rgba, COAT, SKIN } from './theme';
 
 export class Scene {
   readonly view: CanvasView;
@@ -68,6 +68,12 @@ export class Scene {
       nextStop: 0,
       boarding: null,
       boardedAt: ROUTE.stops.map(() => 0),
+      queues: ROUTE.stops.map(() => []),
+      onboard: 0,
+      onboardList: [],
+      deliveredList: [],
+      complaintList: [],
+      leftBehind: 0,
     } as unknown as GameState, PALETTES.center, this.menuTick);
     // Фургон у театра.
     const vx = w * 0.60;
@@ -319,6 +325,8 @@ export class Scene {
       });
     }
 
+    this.drawSalonMirror(state, pal);
+
     // Фонари на переднем плане.
     const lampOff = (scroll * 0.98) % 560;
     for (let x = -lampOff; x < w + 200; x += 560) {
@@ -340,6 +348,106 @@ export class Scene {
       ctx.fillStyle = `rgba(248,241,226,${a * 0.08})`;
       ctx.fillRect(0, 0, w, h);
     }
+    ctx.restore();
+  }
+
+  /**
+   * Зеркало салона: маленький кадр «изнутри», где видно людей, которых везёшь.
+   * Это не HUD, а часть кадра — тёплое стекло, отражение и лица пассажиров.
+   */
+  private drawSalonMirror(state: GameState, pal: (typeof PALETTES)['center']): void {
+    const { ctx, w } = this.view;
+    if (state.onboardList.length === 0) return;
+    const mw = 470;
+    const mh = 104;
+    const x = w * 0.5 - mw / 2;
+    const y = 414;
+    const people = state.onboardList.slice(0, 6);
+
+    ctx.save();
+    // Крепление к «потолку».
+    ctx.strokeStyle = 'rgba(18,24,32,0.62)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, y - 3);
+    ctx.lineTo(w * 0.5, y - 34);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(18,24,32,0.62)';
+    ctx.fillRect(w * 0.5 - 52, y - 39, 104, 7);
+
+    // Корпус зеркала.
+    roundRect(ctx, x, y, mw, mh, 38);
+    const glass = ctx.createLinearGradient(0, y, 0, y + mh);
+    glass.addColorStop(0, '#4a3f31');
+    glass.addColorStop(0.38, '#2b241c');
+    glass.addColorStop(1, '#14100d');
+    ctx.fillStyle = glass;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245,196,81,0.72)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Внутренняя рамка.
+    roundRect(ctx, x + 5, y + 5, mw - 10, mh - 10, 33);
+    ctx.strokeStyle = 'rgba(10,14,18,0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Тёплый отсвет салона.
+    const glow = ctx.createRadialGradient(w * 0.5, y + mh + 6, 6, w * 0.5, y + mh + 6, 250);
+    glow.addColorStop(0, rgba(pal.lamp, 0.34));
+    glow.addColorStop(1, rgba(pal.lamp, 0));
+    ctx.save();
+    roundRect(ctx, x + 2, y + 2, mw - 4, mh - 4, 35);
+    ctx.clip();
+    ctx.fillStyle = glow;
+    ctx.fillRect(x, y, mw, mh);
+    // Тёплые полосы — свет из салона.
+    ctx.fillStyle = 'rgba(255,196,107,0.07)';
+    for (let i = 0; i < 5; i += 1) {
+      ctx.fillRect(x + 40 + i * 92, y + 20, 2, mh);
+    }
+    // Блики на стекле.
+    ctx.fillStyle = 'rgba(200,230,240,0.08)';
+    ctx.beginPath();
+    ctx.moveTo(x + 34, y + mh);
+    ctx.lineTo(x + 168, y);
+    ctx.lineTo(x + 232, y);
+    ctx.lineTo(x + 98, y + mh);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Подпись.
+    ctx.fillStyle = 'rgba(246,239,223,0.72)';
+    ctx.font = '900 15px Onest, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('САЛОН', x + 30, y + 19);
+    ctx.fillStyle = '#f5c451';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${state.onboard}/${ROUTE.capacity}`, x + mw - 30, y + 19);
+
+    // Ёлочка-ароматизатор внутри зеркала.
+    const sway = Math.sin(this.time * 1.3) * 2;
+    ctx.strokeStyle = 'rgba(246,239,223,0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + mw / 2 + 138, y + 6);
+    ctx.lineTo(x + mw / 2 + 138 + sway, y + 26);
+    ctx.stroke();
+    ctx.fillStyle = '#3f938c';
+    ctx.beginPath();
+    ctx.moveTo(x + mw / 2 + 138 + sway, y + 26);
+    ctx.lineTo(x + mw / 2 + 131 + sway, y + 42);
+    ctx.lineTo(x + mw / 2 + 145 + sway, y + 42);
+    ctx.closePath();
+    ctx.fill();
+
+    const gap = Math.min(68, (mw - 150) / Math.max(1, people.length));
+    const start = w * 0.5 - ((people.length - 1) * gap) / 2;
+    people.forEach((person, i) => {
+      drawMirrorHead(ctx, start + i * gap, y + mh - 12, person, this.time, i);
+    });
     ctx.restore();
   }
 
@@ -478,6 +586,161 @@ function drawRiverBand(
   // Берег.
   ctx.fillStyle = 'rgba(10,18,25,0.55)';
   ctx.fillRect(0, bottom - 4, w, 4);
+  ctx.restore();
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function nameSeed(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i += 1) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Голова пассажира в зеркале салона: плечи, шапка/шарф, характер. */
+function drawMirrorHead(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  bottom: number,
+  passenger: Passenger,
+  time: number,
+  index: number,
+): void {
+  const rng = makeRng(nameSeed(passenger.name));
+  const skin = SKIN[Math.floor(rng() * SKIN.length)];
+  const coat = COAT[Math.floor(rng() * COAT.length)];
+  const bob = Math.sin(time * 1.9 + index * 1.3) * 1.4;
+  const kind: PassengerKind = passenger.kind;
+
+  ctx.save();
+  ctx.translate(x, bottom + bob);
+
+  if (kind === 'cat') {
+    // Переноска с котом.
+    ctx.fillStyle = '#414c53';
+    roundRect(ctx, -18, -25, 36, 24, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#2b3338';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = '#414c53';
+    ctx.beginPath();
+    ctx.arc(0, -25, 10, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#d9b56b';
+    ctx.beginPath();
+    ctx.arc(0, -13, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-7, -18);
+    ctx.lineTo(-5, -25);
+    ctx.lineTo(-1, -19);
+    ctx.moveTo(7, -18);
+    ctx.lineTo(5, -25);
+    ctx.lineTo(1, -19);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(30,25,22,0.75)';
+    ctx.beginPath();
+    ctx.arc(-2.6, -13, 1, 0, Math.PI * 2);
+    ctx.arc(2.6, -13, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // Плечи.
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(-17, 0);
+  ctx.quadraticCurveTo(-17, -15, -8, -18);
+  ctx.lineTo(8, -18);
+  ctx.quadraticCurveTo(17, -15, 17, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.beginPath();
+  ctx.moveTo(3, -18);
+  ctx.lineTo(8, -18);
+  ctx.quadraticCurveTo(17, -15, 17, 0);
+  ctx.lineTo(4, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Шарф.
+  ctx.fillStyle = kind === 'babushka' ? '#b8493a' : 'rgba(246,239,223,0.75)';
+  ctx.fillRect(-8, -19, 16, 4);
+
+  // Голова.
+  const headY = -27;
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(0, headY, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Глаза.
+  ctx.fillStyle = 'rgba(30,25,22,0.7)';
+  ctx.beginPath();
+  ctx.arc(-3.2, headY - 0.5, 0.9, 0, Math.PI * 2);
+  ctx.arc(3.2, headY - 0.5, 0.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (kind === 'worker') {
+    ctx.fillStyle = '#5a4634';
+    ctx.beginPath();
+    ctx.arc(0, headY - 2, 10.5, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-12, headY - 2, 24, 3);
+  } else if (kind === 'babushka') {
+    ctx.fillStyle = '#b8493a';
+    ctx.beginPath();
+    ctx.arc(0, headY - 2, 11, Math.PI, 0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-10, headY - 1);
+    ctx.lineTo(-15, headY + 9);
+    ctx.lineTo(-8, headY + 5);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(10, headY - 1);
+    ctx.lineTo(15, headY + 9);
+    ctx.lineTo(8, headY + 5);
+    ctx.fill();
+  } else if (kind === 'student') {
+    ctx.fillStyle = '#2c3942';
+    ctx.beginPath();
+    ctx.arc(0, headY - 2, 10, Math.PI, 0);
+    ctx.fill();
+    ctx.strokeStyle = '#7f8b91';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, headY - 1, 11, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#2c3038';
+    ctx.beginPath();
+    ctx.arc(0, headY - 4, 9.5, Math.PI, 0);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
