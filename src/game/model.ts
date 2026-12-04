@@ -182,13 +182,13 @@ export class GameModel {
     // Скорость: газ автоматический, тормоз — ручной.
     if (control.brake) {
       s.speed = Math.max(0, s.speed - BRAKE * dt);
+      if (s.speed < 1) s.speed = 0;
       if (!s.tutorialDone && s.tutorial <= 1) s.tutorial = 2;
     } else {
       const target = s.slip > 0 ? 52 : CRUISE;
       s.speed = Math.min(MAX_SPEED, s.speed + ACCEL * dt * (s.speed < target ? 1 : 0.5));
       if (s.speed > target) s.speed = Math.max(target, s.speed - 7 * dt);
     }
-    if (s.speed < 1) s.speed = 0;
 
     // Движение по маршруту.
     s.z += s.speed * PX_PER_KMH * dt;

@@ -94,6 +94,21 @@ describe('game model', () => {
     expect(m.state.nextStop).toBe(1);
   });
 
+  it('accelerates again after braking to a full stop', () => {
+    const m = model();
+    m.state.z = 10_000;
+    m.state.speed = 5;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    m.state.laneTarget = 1;
+    step(m, 0.5, 0, true);
+    expect(m.state.speed).toBe(0);
+    const z = m.state.z;
+    step(m, 1, 0, false);
+    expect(m.state.speed).toBeGreaterThan(10);
+    expect(m.state.z).toBeGreaterThan(z + 100);
+  });
+
   it('changes lanes smoothly instead of snapping', () => {
     const m = model();
     expect(m.state.laneFloat).toBe(1);
