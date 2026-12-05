@@ -208,8 +208,18 @@
 }
 
 .stat__icon {
+  grid-row: span 2;
   color: var(--yellow);
   font-size: 15px;
+}
+
+.stat__cap {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .stat__icon svg {
@@ -257,6 +267,20 @@
   box-shadow: 0 0 10px rgba(245, 196, 81, 0.55);
 }
 
+.hud__progress-bus {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  z-index: 2;
+  width: 5px;
+  height: 15px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.22);
+  transform: translate(-50%, -50%);
+}
+
 .hud__dots {
   position: absolute;
   inset: 0 0 auto;
@@ -286,7 +310,7 @@
 .hud__stop em {
   display: none;
   color: rgba(246, 239, 223, 0.42);
-  font-size: 9px;
+  font-size: 10px;
   font-style: normal;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -572,6 +596,16 @@
   font-family: var(--font-display);
   font-size: 26px;
   line-height: 1;
+}
+
+.combo em {
+  margin-left: 5px;
+  color: rgba(246, 239, 223, 0.62);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .toasts {

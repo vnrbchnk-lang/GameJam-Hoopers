@@ -28,6 +28,7 @@ export class Hud {
   private readonly money = el('hud-money');
   private readonly reputation = el('hud-reputation');
   private readonly progress = el('hud-progress-fill');
+  private readonly progressBus = el('hud-progress-bus');
   private readonly dots = el('hud-progress-dots');
   private readonly lightMarks = el('hud-lights');
   private readonly district = el('hud-district');
@@ -115,7 +116,9 @@ export class Hud {
     this.money.textContent = Math.round(state.money).toLocaleString('ru-RU');
     this.reputation.textContent = String(Math.round(state.reputation));
     this.reputation.style.color = state.reputation < 40 ? 'var(--red-2)' : '';
-    this.progress.style.width = `${clamp((state.z / route.finalAt) * 100, 0, 100)}%`;
+    const progressPct = clamp((state.z / route.finalAt) * 100, 0, 100);
+    this.progress.style.width = `${progressPct}%`;
+    this.progressBus.style.left = `${progressPct}%`;
     this.district.textContent = districtAt(state.z).name;
     if (state.combo > 1) {
       this.combo.classList.add('is-on');

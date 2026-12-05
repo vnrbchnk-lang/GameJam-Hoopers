@@ -10,15 +10,17 @@ function signed(value: number): string {
 /** Цена выбора иконками: время, деньги, кузов, репутация. */
 function costMarkup(effect: EventEffect): string {
   const bits: string[] = [];
-  const add = (icon: string, value: number | undefined): void => {
+  const add = (icon: string, value: number | undefined, unit = ''): void => {
     if (!value) return;
     const tone = value > 0 ? 'good' : 'bad';
-    bits.push(`<span class="cost cost--${tone}">${icon} ${signed(value)}</span>`);
+    bits.push(
+      `<span class="cost cost--${tone}">${icon} ${signed(value)}${unit ? ` ${unit}` : ''}</span>`,
+    );
   };
-  add('◷', effect.time);
+  add('◷', effect.time, 'с');
   add('₽', effect.money);
-  add('♥', effect.condition);
-  add('★', effect.reputation);
+  add('♥', effect.condition, 'кузов');
+  add('★', effect.reputation, 'репутация');
   return bits.join('');
 }
 

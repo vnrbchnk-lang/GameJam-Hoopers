@@ -4,7 +4,7 @@ import { Input } from '../game/input';
 import { ROUTE, districtAt } from '../game/route';
 import type { GameEvent, GameState, RunOptions } from '../game/types';
 import { Scene } from '../render/scene';
-import { clamp } from '../utils/math';
+import { clamp, plural } from '../utils/math';
 import { loadSave, requestPersistentStorage, resetSave, writeSave } from '../persistence/save';
 import { MAX_RECORDS, type SaveData } from '../persistence/schema';
 import { downloadSave, readSaveFile } from '../persistence/transfer';
@@ -413,8 +413,6 @@ export class App {
     this.audio.setSfxEnabled(this.save.settings.sfx);
     const on = this.save.settings.music || this.save.settings.sfx;
     this.audio.setMuted(!on);
-    const label = el('sound-label');
-    label.textContent = on ? '♪' : '○';
     const soundButton = el('btn-sound');
     soundButton.setAttribute('aria-pressed', String(on));
     soundButton.setAttribute('aria-label', on ? 'Звук включён' : 'Звук выключен');
@@ -622,6 +620,7 @@ export class App {
           if (ev.boarded > 0) {
             this.scene.effects.text(px, py - 100, `+${ev.boarded}`, '#f5c451', 33);
           }
+          this.announceBoard(ev);
           break;
         }
         case 'leftBehind': {
@@ -642,13 +641,13 @@ export class App {
         case 'requestDone': {
           this.audio.play('coin', { volume: 0.32, pan: 0.2 });
           this.scene.effects.text(px, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 27);
-          this.feedback.toast('спасибо', 'good');
+          this.feedback.toast(`${ev.request.passengerName}: спасибо, с меня пирожок`, 'good');
           this.buzz([8, 30, 8]);
           break;
         }
         case 'requestFailed': {
           this.audio.play('bell', { volume: 0.18, rate: 0.62 });
-          this.feedback.toast('мимо', 'bad');
+          this.feedback.toast(`${ev.request.passengerName} не дождался ларька`, 'bad');
           break;
         }
         case 'event': {
@@ -708,6 +707,7 @@ export class App {
         }
         case 'combo': {
           this.audio.play('star', { volume: 0.12, rate: 1.15 });
+          this.feedback.toast(`Чистая езда ×${ev.level}`, 'good');
           break;
         }
         case 'arrive': {
@@ -750,6 +750,26 @@ export class App {
     this.eventCard.hide();
     this.input.clear();
     this.hud.update(this.model.state, ROUTE, this.model.runDuration);
+  }
+
+  /** Именные пассажиры говорят при посадке и высадке. */
+  private announceBoard(ev: Extract<GameEvent, { type: 'board' }>): void {
+    const namedOut = ev.droppedPeople.filter((p) => p.named);
+    if (namedOut.length > 0) {
+      const first = namedOut[0];
+      this.feedback.toast(`${first.name}: «${first.thanks}»`, 'good');
+    } else if (ev.dropped > 0) {
+      this.feedback.toast(`Вышли ${ev.dropped} ${plural(ev.dropped, ['пассажир', 'пассажира', 'пассажиров'])}`, 'good');
+    }
+    const namedIn = ev.boardedPeople.filter((p) => p.named);
+    if (namedIn.length > 0) {
+      const first = namedIn[0];
+      const rest = namedIn.length - 1;
+      this.feedback.toast(`${first.name}: «${first.line}»${rest > 0 ? ` и ещё ${rest}` : ''}`, 'good');
+    } else if (ev.boarded > 0) {
+      this.feedback.toast(`Сели ${ev.boarded} ${plural(ev.boarded, ['пассажир', 'пассажира', 'пассажиров'])}`, 'good');
+    }
+    if (ev.perfect) this.feedback.toast('Идеальная остановка. Чаевые в кармане', 'good');
   }
 
   private updateTimers(dt: number): void {

@@ -60,9 +60,11 @@
             <button id="btn-install" class="chip chip--icon" type="button" hidden aria-label="Установить" title="Установить">
               <span class="chip__icon" aria-hidden="true">↓</span>
             </button>
-            <button id="btn-howto" class="chip chip--icon" type="button" aria-label="Управление" title="Управление">?</button>
             <button id="btn-sound" class="chip chip--icon" type="button" aria-pressed="true" aria-label="Звук включён" title="Звук">
-              <span class="chip__icon" id="sound-label" aria-hidden="true">♪</span>
+              <span class="chip__icon sound-icon" aria-hidden="true">
+                <svg class="sound-icon__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5c1.4 1.5 1.4 5.5 0 7"/><path d="M19.5 5.5c2.8 3 2.8 10 0 13"/></svg>
+                <svg class="sound-icon__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5c1.4 1.5 1.4 5.5 0 7"/><path d="M19.5 5.5c2.8 3 2.8 10 0 13"/><path d="m4 4 16 16"/></svg>
+              </span>
             </button>
             <button id="btn-settings" class="chip chip--icon" type="button" aria-label="Настройки" title="Настройки">⚙</button>
           </div>
@@ -81,6 +83,7 @@
                 <span>Начать рейс</span>
                 <kbd>Enter</kbd>
               </button>
+              <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
             </div>
             <p class="menu__best reveal" id="menu-best-inline" style="--d: 0.36s">рекорд: —</p>
           </div>
@@ -139,26 +142,31 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c0-4 2.9-6 6.5-6s6.5 2 6.5 6"/></svg>
                 </span>
                 <b id="hud-seats">0/14</b>
+                <span class="stat__cap">салон</span>
               </button>
               <div class="stat stat--condition" title="Состояние маршрутки">
                 <span class="stat__icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.3-7-9a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 4.7-7 9-7 9Z"/></svg>
                 </span>
                 <b id="hud-condition">100</b>
+                <span class="stat__cap">кузов</span>
               </div>
               <div class="stat stat--money" title="Выручка">
                 <span class="stat__icon" aria-hidden="true">₽</span>
                 <b id="hud-money">0</b>
+                <span class="stat__cap">выручка</span>
               </div>
               <div class="stat stat--rep" title="Репутация">
                 <span class="stat__icon" aria-hidden="true">★</span>
                 <b id="hud-reputation">54</b>
+                <span class="stat__cap">репутация</span>
               </div>
             </div>
           </div>
 
           <div class="hud__progress">
             <div class="hud__progress-line"><i id="hud-progress-fill"></i></div>
+            <span id="hud-progress-bus" class="hud__progress-bus" aria-hidden="true"></span>
             <div id="hud-progress-dots" class="hud__dots"></div>
             <div id="hud-lights" class="hud__lights"></div>
             <div class="hud__district" id="hud-district">ЛЮБИНСКИЙ ПРОСПЕКТ</div>
@@ -177,7 +185,7 @@
           <span id="location-kicker">ЛЮБИНСКИЙ ПРОСПЕКТ</span>
           <strong id="location-sub">исторический центр</strong>
         </div>
-        <div id="combo" class="combo" aria-live="polite" aria-label="Чистая езда"><span>×</span><b>1</b></div>
+        <div id="combo" class="combo" aria-live="polite" aria-label="Чистая езда"><span>×</span><b>1</b><em>чистая езда</em></div>
         <div id="radio" class="radio" aria-live="polite">
           <span class="radio__wave" aria-hidden="true"></span>
           <div><b id="radio-label">ДИСПЕТЧЕР</b><p id="radio-text"></p></div>

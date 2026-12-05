@@ -1131,9 +1131,6 @@ body.is-standalone .screen--menu {
   .menu__actions {
     margin-top: 18px;
   }
-  .menu__actions .btn--primary {
-    flex: 1 1 100%;
-  }
   .menu__note {
     margin-top: 12px;
   }
@@ -1224,7 +1221,7 @@ body.is-standalone .screen--menu {
     top: 29%;
     padding: 10px 20px 9px;
   }
-  .menu__actions .btn--primary {
+  .menu__actions .btn {
     flex: 1 1 100%;
   }
 }

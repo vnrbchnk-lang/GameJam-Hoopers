@@ -89,6 +89,9 @@ await page.evaluate(() => {
   s.served = [true, false, false, false, false, false];
   s.missed = [false, false, false, false, false, false];
   s.nextStop = 1;
+  s.eventPlan = [];
+  s.doneEvents = [];
+  s.pendingEvent = null;
   s.traffic = [
     {
       id: 9001, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 900,
@@ -126,6 +129,9 @@ await page.evaluate(() => {
   s.served = [true, true, true, false, false, false];
   s.missed = [false, false, false, false, false, false];
   s.nextStop = 3;
+  s.eventPlan = [];
+  s.doneEvents = [];
+  s.pendingEvent = null;
   s.traffic = [
     {
       id: 9003, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 760,
@@ -218,6 +224,9 @@ await mp.evaluate(() => {
   s.laneTarget = 1;
   s.served = [true, false, false, false, false, false];
   s.nextStop = 1;
+  s.eventPlan = [];
+  s.doneEvents = [];
+  s.pendingEvent = null;
   s.onboardList = s.queues.flat().filter((p) => p.from === 0).slice(0, 4);
   s.onboard = s.onboardList.length;
   s.traffic = [
