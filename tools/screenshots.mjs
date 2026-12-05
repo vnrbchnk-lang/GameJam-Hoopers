@@ -26,7 +26,7 @@ page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
 });
 
-await page.goto(pathToFileURL(dist).href, { waitUntil: 'load' });
+await page.goto(`${pathToFileURL(dist).href}?seed=347`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
 await page.waitForTimeout(1800);
 await page.screenshot({ path: path.join(out, '01-menu.png') });
@@ -48,7 +48,10 @@ await cover.screenshot({ path: path.join(out, 'og-cover.png') });
 await cover.close();
 
 await page.click('#btn-start');
-await page.waitForTimeout(900);
+await page.waitForTimeout(420);
+await page.screenshot({ path: path.join(out, '09-intro.png') });
+await page.evaluate(() => window.__OMSK__.skipIntro());
+await page.waitForTimeout(700);
 
 // Событие: трамвай на переезде и выбор водителя.
 await page.evaluate(() => {
@@ -189,6 +192,80 @@ await page.screenshot({ path: path.join(out, '08-records.png') });
 await page.click('#modal-records [data-close="records"]');
 await page.waitForTimeout(200);
 
+// Ночной маршрут: Амур, мост 60-летия, Чкаловск.
+await page.click('.route-chip[data-route="night-amur"]');
+await page.waitForTimeout(250);
+await page.click('#btn-start');
+await page.evaluate(() => window.__OMSK__.skipIntro());
+await page.waitForTimeout(500);
+await page.evaluate(() => {
+  const app = window.__OMSK__;
+  const s = app.model.state;
+  s.z = 66_000;
+  s.speed = 55;
+  s.phase = 'driving';
+  s.boarding = null;
+  s.lane = 1;
+  s.laneFloat = 1;
+  s.laneTarget = 1;
+  s.served = [true, true, false, false, false, false];
+  s.nextStop = 2;
+  s.eventPlan = [];
+  s.doneEvents = [];
+  s.pendingEvent = null;
+  s.onboardList = s.queues.flat().filter((p) => p.from <= 1).slice(0, 5);
+  s.onboard = s.onboardList.length;
+  document.getElementById('toasts')?.replaceChildren();
+  const loc = document.getElementById('location');
+  if (loc) loc.style.opacity = '0';
+  document.getElementById('radio')?.classList.remove('is-on');
+});
+await page.waitForTimeout(600);
+await page.screenshot({ path: path.join(out, '10-night.png') });
+
+// Дневник и старый выпуск газеты.
+await page.evaluate(() => {
+  const app = window.__OMSK__;
+  const s = app.model.state;
+  s.phase = 'arrived';
+  s.delivered = 19;
+  s.totalWaiting = 24;
+  s.money = 2050;
+  s.condition = 76;
+  s.reputation = 68;
+  s.timeLeft = 58;
+  s.runTime = 248;
+  s.stopsServed = 6;
+  s.perfectStops = 3;
+  s.stopsMissed = 0;
+  s.complaintList = [];
+  s.leftBehind = 0;
+  s.onboard = 0;
+  s.onboardList = [];
+  s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
+  app.result();
+});
+await page.waitForTimeout(650);
+await page.click('#btn-result-menu');
+await page.waitForTimeout(250);
+await page.click('#btn-diary');
+await page.waitForTimeout(350);
+await page.screenshot({ path: path.join(out, '11-diary.png') });
+await page.click('#modal-diary [data-close="diary"]');
+await page.waitForTimeout(150);
+await page.click('#btn-records');
+await page.waitForTimeout(250);
+await page.click('#records-list .record');
+await page.waitForTimeout(300);
+await page.screenshot({ path: path.join(out, '12-issue.png') });
+await page.click('#modal-issue [data-close="issue"]');
+await page.waitForTimeout(150);
+await page.click('#modal-records [data-close="records"]');
+await page.waitForTimeout(200);
+await page.click('.route-chip[data-route="night-amur"]');
+await page.waitForTimeout(500);
+await page.screenshot({ path: path.join(out, '13-menu-night.png') });
+
 // Телефон: portrait 390×844 — основной мобильный режим.
 const mobile = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -208,10 +285,11 @@ mp.on('pageerror', (e) => errors.push(e.message));
 mp.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
 });
-await mp.goto(pathToFileURL(dist).href, { waitUntil: 'load' });
+await mp.goto(`${pathToFileURL(dist).href}?seed=347`, { waitUntil: 'load' });
 await mp.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
 await mp.waitForTimeout(900);
 await mp.click('#btn-start');
+await mp.evaluate(() => window.__OMSK__.skipIntro());
 await mp.waitForTimeout(500);
 await mp.evaluate(() => {
   const s = window.__OMSK__.model.state;

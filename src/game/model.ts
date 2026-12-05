@@ -1,6 +1,8 @@
 import { ROUTE, districtAt } from './route';
 import { buildRoster, requestLine, rosterTotal } from './passengers';
 import { eventById, planEvents } from './events';
+import { STAR_GOALS } from './scoring';
+import { WEATHER, weatherForSeed, type WeatherId } from './weather';
 import type {
   EventEffect,
   GameEvent,
@@ -24,7 +26,14 @@ const ACCEL = 17;
 const BRAKE = 54;
 const VAN_LEN = 230;
 const STOP_ZONE = 1200;
-const BOARD_SPEED = 30;
+/** Остановка: прижаться к тротуару и сбросить скорость. */
+export const STOP_RULES = {
+  zone: STOP_ZONE,
+  boardSpeed: 30,
+  perfectSpeed: 8,
+  boardLane: 1.55,
+  perfectLane: 1.85,
+} as const;
 /** Ларёк между «Площадью» и мостом: просьба пассажира и остановка по требованию. */
 const KIOSK_Z = 63_000;
 const KIOSK_ZONE = 700;
@@ -73,6 +82,7 @@ const DEFAULT_OPTIONS: Required<RunOptions> = {
   events: true,
   eventDecisionTime: EVENT_DECISION_TIME,
   avoidEvents: [],
+  weather: 'snow',
   label: '',
 };
 
@@ -83,7 +93,7 @@ interface Control {
 
 /** Чистая модель рейса: без DOM, канваса и звука. */
 export class GameModel {
-  readonly route: RouteDef;
+  route: RouteDef;
   state: GameState;
   private opts: Required<RunOptions> = { ...DEFAULT_OPTIONS };
   private rng: () => number;
@@ -109,6 +119,11 @@ export class GameModel {
 
   get runLabel(): string {
     return this.opts.label;
+  }
+
+  /** Сменить вечер без пересоздания модели: следующий reset пойдёт по новому маршруту. */
+  setRoute(route: RouteDef): void {
+    this.route = route;
   }
 
   reset(seed = Date.now() >>> 0, options: RunOptions = {}): void {
@@ -163,12 +178,14 @@ export class GameModel {
       complaintList: [],
       leftBehind: 0,
       sideRequest: null,
+      sideRequestDone: [],
       requestsServed: 0,
       requestsFailed: 0,
       pendingEvent: null,
-      eventPlan: planEvents(seed, this.opts.avoidEvents),
+      eventPlan: planEvents(seed, this.opts.avoidEvents, undefined, this.route.id),
       doneEvents: [],
       eventLog: [],
+      flags: [],
       nextStop: firstStop,
       failure: null,
       arrivalT: 0,
@@ -179,7 +196,17 @@ export class GameModel {
       events: [],
       seed,
       runTime: 0,
+      weather: this.opts.weather,
     };
+  }
+
+  get weather(): WeatherId {
+    return this.state.weather;
+  }
+
+  /** Подпись погоды для карточки рейса и итогов. */
+  weatherLabel(): string {
+    return WEATHER[this.state.weather].label;
   }
 
   get stop(): StopDef {
@@ -264,7 +291,8 @@ export class GameModel {
       s.speed = Math.max(0, s.speed - BRAKE * dt);
       if (s.speed < 1) s.speed = 0;
     } else {
-      const target = s.slip > 0 ? 52 : CRUISE;
+      const weather = WEATHER[s.weather];
+      const target = (s.slip > 0 ? 52 : CRUISE) * weather.speedMul;
       s.speed = Math.min(MAX_SPEED, s.speed + ACCEL * dt * (s.speed < target ? 1 : 0.5));
       if (s.speed > target) s.speed = Math.max(target, s.speed - 7 * dt);
     }
@@ -333,7 +361,7 @@ export class GameModel {
       if (light.passed || s.z < light.at) continue;
       light.passed = true;
       if (teleport || light.phase !== 'red' || prevZ >= light.at) continue;
-      s.condition = Math.max(0, s.condition - RED_LIGHT_DAMAGE);
+      s.condition = Math.max(0, s.condition - this.weatherDamage(RED_LIGHT_DAMAGE));
       s.flash = Math.max(s.flash, 0.55);
       s.shake = Math.max(s.shake, 0.4);
       s.combo = 1;
@@ -375,16 +403,16 @@ export class GameModel {
       const stop = this.route.stops[i];
       const dz = stop.at - s.z;
 
-      if (Math.abs(dz) <= STOP_ZONE) {
-        const nearLane = s.laneFloat > 1.55;
-        const slow = s.speed <= BOARD_SPEED;
+      if (Math.abs(dz) <= STOP_RULES.zone) {
+        const nearLane = s.laneFloat > STOP_RULES.boardLane;
+        const slow = s.speed <= STOP_RULES.boardSpeed;
         if (nearLane && slow) {
           this.beginBoarding(i);
           return;
         }
       }
 
-      if (s.z > stop.at + STOP_ZONE) {
+      if (s.z > stop.at + STOP_RULES.zone) {
         this.missStop(i);
         if (i === this.route.stops.length - 1) {
           this.arrive(true);
@@ -423,40 +451,71 @@ export class GameModel {
     }
   }
 
-  /** Просьба «останови у ларька»: появилась, выполнена или провалена. */
+  /** Просьбы по пути: ларёк, рынок, аптека. Точки заданы в RouteDef. */
   private updateSideRequest(): void {
     const s = this.state;
+    const defs = this.route.sideRequests;
+    if (defs.length === 0) return;
     const request = s.sideRequest;
+
     if (request) {
-      if (request.status !== 'announced') return;
-      const inZone = Math.abs(s.z - request.z) <= KIOSK_ZONE;
-      if (inZone && s.laneFloat > 1.55 && s.speed <= REQUEST_SPEED) {
-        request.status = 'done';
-        s.requestsServed += 1;
-        s.tips += REQUEST_TIP;
-        s.money += REQUEST_TIP;
-        s.events.push({ type: 'requestDone', request, tip: REQUEST_TIP });
-        this.addReputation(3, 'Остановка по просьбе');
-      } else if (s.z > request.z + KIOSK_ZONE + 500) {
-        request.status = 'failed';
-        s.requestsFailed += 1;
-        s.events.push({ type: 'requestFailed', request });
+      const zone = request.zone ?? 700;
+      const speed = request.speed ?? 24;
+      if (request.status === 'announced') {
+        const inZone = Math.abs(s.z - request.z) <= zone;
+        if (inZone && s.laneFloat > 1.55 && s.speed <= speed) {
+          request.status = 'done';
+          s.requestsServed += 1;
+          const tip = request.tip ?? 60;
+          s.tips += tip;
+          s.money += tip;
+          s.events.push({ type: 'requestDone', request, tip });
+          const def = defs.find((item) => item.id === request.id);
+          this.addReputation(def?.reputation ?? 3, 'Остановка по просьбе');
+        } else if (s.z > request.z + zone + 500) {
+          request.status = 'failed';
+          s.requestsFailed += 1;
+          s.events.push({ type: 'requestFailed', request });
+        }
+        return;
       }
-      return;
+      // Отработанную точку держим для рисунка, затем освобождаем место следующей.
+      if (s.z > request.z + (request.zone ?? 700) + 900) {
+        s.sideRequest = null;
+      } else {
+        return;
+      }
     }
 
-    if (s.z < REQUEST_ANNOUNCE_Z || s.z > KIOSK_Z - 1500) return;
-    const passenger = s.onboardList.find((p) => p.named && p.to >= 4);
+    const next = defs.find((def) => {
+      if (s.sideRequestDone.includes(def.id)) return false;
+      const announce = def.announceZ ?? def.z - 4000;
+      return s.z >= announce && s.z <= def.z - 1200;
+    });
+    if (!next) return;
+
+    const passenger = next.requiresNamed
+      ? s.onboardList.find((p) => p.named)
+      : s.onboardList.find((p) => p.to > s.nextStop) ?? s.onboardList[0];
     if (!passenger) return;
-    const next = {
-      id: 'kiosk',
+
+    const requestNext = {
+      id: next.id,
       passengerId: passenger.id,
       passengerName: passenger.name,
-      z: KIOSK_Z,
+      z: next.z,
+      zone: next.zone,
+      speed: next.speed,
+      tip: next.tip,
       status: 'announced' as const,
     };
-    s.sideRequest = next;
-    s.events.push({ type: 'request', request: next, text: requestLine(passenger.kind) });
+    s.sideRequest = requestNext;
+    s.sideRequestDone.push(next.id);
+    s.events.push({
+      type: 'request',
+      request: requestNext,
+      text: next.line ?? requestLine(passenger.kind),
+    });
   }
 
   /**
@@ -470,12 +529,24 @@ export class GameModel {
     for (const id of s.eventPlan) {
       const def = eventById(id);
       if (!def || s.doneEvents.includes(def.id)) continue;
+      if (def.route && def.route !== this.route.id) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
       if (s.z < def.at) continue;
       if (s.z > def.at + EVENT_WINDOW) {
         s.doneEvents.push(def.id);
         continue;
       }
       if (def.requiresOnboard && s.onboardList.length < def.requiresOnboard) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
+      if (def.requiresFlags?.some((flag) => !s.flags.includes(flag))) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
+      if (def.forbidsFlags?.some((flag) => s.flags.includes(flag))) {
         s.doneEvents.push(def.id);
         continue;
       }
@@ -562,6 +633,17 @@ export class GameModel {
     if (effect.speedCap !== undefined) {
       s.speed = Math.min(s.speed, effect.speedCap);
     }
+    if (effect.flags) {
+      for (const flag of effect.flags) {
+        if (!s.flags.includes(flag)) s.flags.push(flag);
+      }
+    }
+  }
+
+  /** Погода и сложность умножают урон, но не отменяют его полностью. */
+  private weatherDamage(base: number): number {
+    const weather = WEATHER[this.state.weather];
+    return Math.max(1, Math.round(base * weather.damageMul * this.opts.damageMul));
   }
 
   private addReputation(amount: number, reason: string): void {
@@ -578,7 +660,7 @@ export class GameModel {
   private beginBoarding(index: number): void {
     const s = this.state;
     const stop = this.route.stops[index];
-    const perfect = s.speed <= 8 && s.laneFloat > 1.85;
+    const perfect = s.speed <= STOP_RULES.perfectSpeed && s.laneFloat > STOP_RULES.perfectLane;
     s.phase = 'boarding';
     const approach = clamp((stop.at - s.z) / 1500, 0.35, 0.9);
     s.boarding = {
@@ -713,7 +795,7 @@ export class GameModel {
 
   private updateTraffic(dt: number): void {
     const s = this.state;
-    const district = districtAt(s.z);
+    const district = districtAt(s.z, this.route);
 
     // Спавн: интервал привязан к пройденному расстоянию, а не к кадрам.
     if (s.z >= this.nextCarAt && s.traffic.length < 12) {
@@ -721,11 +803,12 @@ export class GameModel {
       const baseGap = district.id === 'bridge' ? 2200 : district.id === 'left' ? 1700 : 1900;
       this.nextCarAt = s.z + baseGap / this.opts.trafficMul + this.rng() * 450;
     }
-    if (s.z > 104_000 && s.z < 118_000 && !this.plowSpawned) {
+    const specials = this.route.specials;
+    if (s.z > specials.plowFrom && s.z < specials.plowTo && !this.plowSpawned) {
       this.plowSpawned = true;
       this.spawnCar(s.z + 2300, 'left', true);
     }
-    if (s.z > 58_000 && s.z < 66_000 && !this.busSpawned) {
+    if (s.z > specials.busFrom && s.z < specials.busTo && !this.busSpawned) {
       this.busSpawned = true;
       this.spawnBus();
     }
@@ -877,23 +960,29 @@ export class GameModel {
 
   private updateHazards(dt: number): void {
     const s = this.state;
-    const district = districtAt(s.z);
+    const district = districtAt(s.z, this.route);
+    const weather = WEATHER[s.weather];
     if (s.z >= this.nextHazardAt) {
-      if (district.id === 'bridge') {
+      const icy =
+        district.id === 'bridge' ||
+        weather.id === 'ice' ||
+        (weather.id === 'blizzard' && this.rng() < 0.4);
+      if (icy) {
         this.spawnIce(s.z + 2400 + this.rng() * 1200);
-        this.nextHazardAt = s.z + 2200 + this.rng() * 1100;
+        this.nextHazardAt = s.z + (2200 + this.rng() * 1100) / Math.max(0.6, weather.ice);
       } else {
         this.spawnPothole(s.z + 2600 + this.rng() * 1200);
         this.nextHazardAt = s.z + 1900 + this.rng() * 1300;
       }
     }
-    if (s.z > 84_000 && s.z < 90_000 && !this.roadworksSpawned) {
+    const specials = this.route.specials;
+    if (s.z > specials.roadworksFrom && s.z < specials.roadworksTo && !this.roadworksSpawned) {
       this.roadworksSpawned = true;
       s.hazards.push({
         id: this.nextHazardId++,
         kind: 'cones',
         lane: 0,
-        z: 88_500,
+        z: specials.roadworksAt,
         len: 800,
         hit: false,
         seed: 347,
@@ -905,7 +994,7 @@ export class GameModel {
       if (h.kind === 'cones') {
         if (laneDiff < 0.5 && Math.abs(h.z - s.z) < h.len / 2 + 60) {
           h.hit = true;
-          s.condition = Math.max(0, s.condition - Math.round(8 * this.opts.damageMul));
+          s.condition = Math.max(0, s.condition - this.weatherDamage(8));
           s.speed *= 0.72;
           s.shake = Math.max(s.shake, 0.8);
           s.combo = 1;
@@ -916,7 +1005,7 @@ export class GameModel {
       } else if (h.kind === 'pothole') {
         if (laneDiff < 0.36 && Math.abs(h.z - s.z) < 65 && s.speed > 10) {
           h.hit = true;
-          s.condition = Math.max(0, s.condition - Math.round(4 * this.opts.damageMul));
+          s.condition = Math.max(0, s.condition - this.weatherDamage(4));
           s.speed *= 0.9;
           s.shake = Math.max(s.shake, 0.7);
           s.combo = 1;
@@ -925,7 +1014,7 @@ export class GameModel {
           if (s.condition <= 0) this.fail('Подвеска не выдержала омских дорог');
         }
       } else if (laneDiff < 0.7 && Math.abs(h.z - s.z) < h.len / 2 + 60 && s.slip <= 0) {
-        s.slip = 1.5;
+        s.slip = WEATHER[s.weather].slip;
         s.shake = Math.max(s.shake, 0.25);
         s.events.push({ type: 'ice' });
       }
@@ -980,8 +1069,8 @@ export class GameModel {
             ? 14
             : car.kind === 'gazelle'
               ? 12
-              : 10) * this.opts.damageMul;
-      s.condition = Math.max(0, s.condition - Math.round(damage));
+              : 10);
+      s.condition = Math.max(0, s.condition - this.weatherDamage(damage));
       s.speed = Math.min(s.speed, car.speed * 0.55);
       s.shake = 1;
       s.flash = 0.6;
@@ -1013,26 +1102,33 @@ export class GameModel {
     let stars = 0;
     if (win) {
       stars = 1;
-      if (s.delivered >= 16 && s.condition >= 45) stars = 2;
-      if (s.delivered >= 21 && s.condition >= 65 && s.timeLeft >= 45 && s.complaintList.length === 0) {
+      if (s.delivered >= STAR_GOALS.two.delivered && s.condition >= STAR_GOALS.two.condition) stars = 2;
+      if (
+        s.delivered >= STAR_GOALS.three.delivered &&
+        s.condition >= STAR_GOALS.three.condition &&
+        s.timeLeft >= STAR_GOALS.three.timeLeft &&
+        s.complaintList.length === STAR_GOALS.three.complaints
+      ) {
         stars = 3;
       }
     }
     const complaints = s.complaintList.length;
-    const score = Math.round(
-      s.money +
-        s.delivered * 22 +
-        s.condition * 9 +
-        s.timeLeft * 4 +
-        s.perfectStops * 30 +
-        s.stopsServed * 12 +
-        s.requestsServed * 35 +
-        s.reputation * 8 -
-        complaints * 18 -
-        s.leftBehind * 4 -
-        s.requestsFailed * 12,
-    );
+    const scoreParts = [
+      { label: 'выручка', value: Math.round(s.money) },
+      { label: 'пассажиры', value: s.delivered * 22 },
+      { label: 'кузов', value: s.condition * 9 },
+      { label: 'время', value: s.timeLeft * 4 },
+      { label: 'идеальные', value: s.perfectStops * 30 },
+      { label: 'остановки', value: s.stopsServed * 12 },
+      { label: 'просьбы', value: s.requestsServed * 35 },
+      { label: 'репутация', value: s.reputation * 8 },
+      { label: 'жалобы', value: -complaints * 18 },
+      { label: 'оставшиеся', value: -s.leftBehind * 4 },
+      { label: 'ларёк', value: -s.requestsFailed * 12 },
+    ].filter((part) => part.value !== 0);
+    const score = Math.round(scoreParts.reduce((sum, part) => sum + part.value, 0));
     const people = s.deliveredList.map((p) => ({
+      id: p.id,
       name: p.name,
       kind: p.kind,
       story: p.story,
@@ -1060,6 +1156,7 @@ export class GameModel {
       people,
       stars,
       score,
+      scoreParts,
     };
   }
 }

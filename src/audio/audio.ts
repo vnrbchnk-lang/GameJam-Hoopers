@@ -5,23 +5,23 @@ import bridgeBUrl from '../assets/audio/music-bridge-b.mp3?url';
 import leftAUrl from '../assets/audio/music-left-a.mp3?url';
 import leftBUrl from '../assets/audio/music-left-b.mp3?url';
 import garageUrl from '../assets/audio/music-garage.mp3?url';
-import engineUrl from '../assets/audio/engine.wav?url';
-import windUrl from '../assets/audio/wind.wav?url';
-import hornUrl from '../assets/audio/horn.wav?url';
-import horn2Url from '../assets/audio/horn2.wav?url';
-import brakeUrl from '../assets/audio/brake.wav?url';
-import doorUrl from '../assets/audio/door.wav?url';
-import bellUrl from '../assets/audio/bell.wav?url';
-import coinUrl from '../assets/audio/coin.wav?url';
-import crashUrl from '../assets/audio/crash.wav?url';
-import thudUrl from '../assets/audio/thud.wav?url';
-import skidUrl from '../assets/audio/skid.wav?url';
-import clickUrl from '../assets/audio/click.wav?url';
-import radioUrl from '../assets/audio/radio.wav?url';
-import arriveUrl from '../assets/audio/arrive.wav?url';
-import failUrl from '../assets/audio/fail.wav?url';
-import starUrl from '../assets/audio/star.wav?url';
-import whooshUrl from '../assets/audio/whoosh.wav?url';
+import engineUrl from '../assets/audio/engine-loop.wav?url';
+import windUrl from '../assets/audio/wind-loop.wav?url';
+import hornUrl from '../assets/audio/horn.mp3?url';
+import horn2Url from '../assets/audio/horn2.mp3?url';
+import brakeUrl from '../assets/audio/brake.mp3?url';
+import doorUrl from '../assets/audio/door.mp3?url';
+import bellUrl from '../assets/audio/bell.mp3?url';
+import coinUrl from '../assets/audio/coin.mp3?url';
+import crashUrl from '../assets/audio/crash.mp3?url';
+import thudUrl from '../assets/audio/thud.mp3?url';
+import skidUrl from '../assets/audio/skid.mp3?url';
+import clickUrl from '../assets/audio/click.mp3?url';
+import radioUrl from '../assets/audio/radio.mp3?url';
+import arriveUrl from '../assets/audio/arrive.mp3?url';
+import failUrl from '../assets/audio/fail.mp3?url';
+import starUrl from '../assets/audio/star.mp3?url';
+import whooshUrl from '../assets/audio/whoosh.mp3?url';
 
 export type MusicId = 'city' | 'bridge' | 'left' | 'garage';
 export type SfxId =
@@ -107,8 +107,8 @@ const SFX_KEYS: SfxId[] = [
   'star',
   'whoosh',
 ];
-// В меню нужен только город. Остальные районы и автопарк догружаются по пути.
-const BASE_KEYS = [...MUSIC_IDS.filter((id) => id === 'city').flatMap((id) => [`${id}:0`, `${id}:1`]), 'engine', 'wind', ...SFX_KEYS];
+/** В меню грузим только одну аранжировку города и клик. Остальное — после него. */
+const MENU_KEYS: string[] = ['city:0', 'click'];
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -121,7 +121,9 @@ export class AudioEngine {
   private buffers = new Map<string, AudioBuffer>();
   private groups = new Map<MusicId, TrackGroup>();
   private musicLoading = new Map<MusicId, Promise<void>>();
+  private loads = new Map<string, Promise<AudioBuffer | null>>();
   private sfx = new Map<SfxId, AudioBuffer>();
+  private coreWarmed = false;
   private engineSource: AudioBufferSourceNode | null = null;
   private windSource: AudioBufferSourceNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
@@ -165,45 +167,95 @@ export class AudioEngine {
     this.windBus.gain.value = 0.0;
     this.windBus.connect(this.master);
 
-    const keys = BASE_KEYS;
+    // Меню не ждёт двигатель, ветер и весь набор SFX: только одна аранжировка
+    // города. Остальное догружается после того, как экран уже живой.
     let done = 0;
-    const total = keys.length;
+    const total = MENU_KEYS.length;
     await Promise.all(
-      keys.map(async (key) => {
-        try {
-          const res = await fetch(URLS[key]);
-          if (!res.ok) throw new Error(String(res.status));
-          const data = await res.arrayBuffer();
-          const buffer = await ctx.decodeAudioData(data.slice(0));
-          this.buffers.set(key, buffer);
-        } catch {
-          /* Звук не критичен для игры. */
-        }
+      MENU_KEYS.map(async (key) => {
+        await this.loadKey(key);
         done += 1;
         onProgress?.(done, total);
       }),
     );
-
     for (const id of MUSIC_IDS) this.createGroup(id);
     for (const key of SFX_KEYS) {
       const b = this.buffers.get(key);
       if (b) this.sfx.set(key, b);
     }
-    this.prepareLoops();
+    // Первый экран не ждёт даже короткие звуки: прогреваем их после отрисовки меню.
+    window.setTimeout(() => void this.warmCore(), 1400);
   }
 
   private variantsFor(id: MusicId): number[] {
     return id === 'garage' ? [0] : [0, 1];
   }
 
-  /** Создаёт группу аранжировок района, если все её буферы уже загружены. */
+  /** Один сетевой запрос и декод на ключ, с дедупликацией. */
+  private loadKey(key: string): Promise<AudioBuffer | null> {
+    const existing = this.buffers.get(key);
+    if (existing) return Promise.resolve(existing);
+    const pending = this.loads.get(key);
+    if (pending) return pending;
+    const ctx = this.ctx;
+    if (!ctx) return Promise.resolve(null);
+    const url = URLS[key];
+    if (!url) return Promise.resolve(null);
+    const task = (async () => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.arrayBuffer();
+        const buffer = await ctx.decodeAudioData(data.slice(0));
+        this.buffers.set(key, buffer);
+        return buffer;
+      } catch {
+        return null;
+      } finally {
+        this.loads.delete(key);
+      }
+    })();
+    this.loads.set(key, task);
+    return task;
+  }
+
+  private async loadSfx(name: SfxId): Promise<void> {
+    if (this.sfx.has(name)) return;
+    const buffer = await this.loadKey(name);
+    if (buffer) this.sfx.set(name, buffer);
+  }
+
+  /**
+   * После меню: вторая аранжировка города и все короткие звуки. Это ~100 КБ
+   * и не мешает первому экрану. Двигатель и ветер — отдельно, к старту рейса.
+   */
+  warmCore(): Promise<void> {
+    if (this.coreWarmed) return Promise.resolve();
+    this.coreWarmed = true;
+    return Promise.all(SFX_KEYS.map((key) => this.loadSfx(key))).then(() => undefined);
+  }
+
+  /** Всё, что нужно на трассе: лупы двигателя и ветра. */
+  async prepareRunAudio(): Promise<void> {
+    await Promise.all([this.loadKey('engine'), this.loadKey('wind')]);
+    this.prepareLoops();
+    void this.warmCore();
+  }
+
+  /** Создаёт или дополняет группу аранжировок по уже загруженным буферам. */
   private createGroup(id: MusicId): void {
     const ctx = this.ctx;
-    if (!ctx || !this.musicBus || this.groups.has(id)) return;
+    if (!ctx || !this.musicBus) return;
+    const group = this.groups.get(id);
     const tracks: Arrangement[] = [];
     for (const variant of this.variantsFor(id)) {
+      const existing = group?.tracks.find((t) => t.variant === variant);
+      if (existing) {
+        tracks.push(existing);
+        continue;
+      }
       const buffer = this.buffers.get(`${id}:${variant}`);
-      if (!buffer) return;
+      if (!buffer) continue;
       const fade = ctx.createGain();
       fade.gain.value = 0;
       const level = ctx.createGain();
@@ -221,40 +273,30 @@ export class AudioEngine {
       });
     }
     if (tracks.length === 0) return;
-    this.groups.set(id, { tracks, active: 0, nextSwitchAt: Number.POSITIVE_INFINITY });
+    if (group) {
+      group.tracks = tracks;
+      group.active = Math.min(group.active, tracks.length - 1);
+      group.nextSwitchAt = tracks.length > 1 ? group.nextSwitchAt : Number.POSITIVE_INFINITY;
+    } else {
+      this.groups.set(id, { tracks, active: 0, nextSwitchAt: Number.POSITIVE_INFINITY });
+    }
     this.applyMix(1.2);
   }
 
   /** Догрузка района без блокировки старта игры. */
   ensureMusic(id: MusicId): Promise<void> {
     if (!this.ctx) return Promise.resolve();
-    if (this.groups.has(id)) return Promise.resolve();
     const pending = this.musicLoading.get(id);
     if (pending) return pending;
-    const ctx = this.ctx;
+    const variants = this.variantsFor(id);
+    if (variants.every((v) => this.groups.get(id)?.tracks.some((t) => t.variant === v))) {
+      return Promise.resolve();
+    }
     const task = (async () => {
       try {
-        const variants = this.variantsFor(id);
-        const loaded = await Promise.all(
-          variants.map(async (variant) => {
-            const key = `${id}:${variant}`;
-            const existing = this.buffers.get(key);
-            if (existing) return [variant, existing] as const;
-            const res = await fetch(URLS[key]);
-            if (!res.ok) throw new Error(String(res.status));
-            const data = await res.arrayBuffer();
-            const buffer = await ctx.decodeAudioData(data.slice(0));
-            this.buffers.set(key, buffer);
-            return [variant, buffer] as const;
-          }),
-        );
-        if (loaded.length > 0) {
-          this.createGroup(id);
-          this.applyMix(1.2);
-          if (this.started && this.district === id) this.fadeInGroup(id, DISTRICT_FADE);
-        }
-      } catch {
-        /* трек не загрузился — играем без него */
+        await Promise.all(variants.map((variant) => this.loadKey(`${id}:${variant}`)));
+        this.createGroup(id);
+        if (this.started && this.district === id) this.fadeInGroup(id, DISTRICT_FADE);
       } finally {
         this.musicLoading.delete(id);
       }
@@ -368,7 +410,7 @@ export class AudioEngine {
 
   private prepareLoops(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.engineBus || !this.windBus) return;
+    if (!ctx || !this.engineBus || !this.windBus || this.engineSource) return;
     const engine = this.buffers.get('engine');
     if (engine) {
       const g = ctx.createGain();
@@ -397,6 +439,15 @@ export class AudioEngine {
       g.connect(this.windBus);
       this.windSource = source;
       this.windGain = g;
+    }
+    // Если рейс уже начался, а лупы догрузились позже — включаем их сразу.
+    if (this.started) {
+      try {
+        this.engineSource?.start(0);
+        this.windSource?.start(0);
+      } catch {
+        /* уже запущены */
+      }
     }
   }
 
@@ -493,7 +544,10 @@ export class AudioEngine {
     if (!this.ctx || !this.sfxEnabled || this.muted) return;
     const ctx = this.ctx;
     const buffer = this.sfx.get(name);
-    if (!buffer) return;
+    if (!buffer) {
+      void this.loadSfx(name);
+      return;
+    }
     const now = ctx.currentTime;
     const last = this.lastSfxAt.get(name) ?? -10;
     if (now - last < 0.045) return;

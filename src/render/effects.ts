@@ -16,7 +16,7 @@ export class Snow {
   private splashes: { x: number; y: number; t: number; size: number }[] = [];
   private t = 0;
 
-  constructor(private count = 150) {
+  constructor(private count = 260) {
     const rng = makeRng(2026);
     for (let i = 0; i < count; i += 1) {
       this.flakes.push({
@@ -30,9 +30,9 @@ export class Snow {
     }
   }
 
-  update(dt: number, speed: number): void {
+  update(dt: number, speed: number, windMul = 1): void {
     this.t += dt;
-    const wind = 12 + speed * 0.18;
+    const wind = (12 + speed * 0.18) * windMul;
     for (const f of this.flakes) {
       f.y += ((f.vy + speed * 0.22 * f.z) * dt) / 900;
       f.x += (Math.sin(this.t * 0.7 + f.phase) * 0.012 + wind * 0.00003 * f.z) * dt;
@@ -47,8 +47,20 @@ export class Snow {
     this.splashes = this.splashes.filter((s) => s.t < 0.5);
   }
 
-  draw(ctx: CanvasRenderingContext2D, w: number, h: number, pal: Palette, menu = false): void {
-    for (const f of this.flakes) {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    pal: Palette,
+    menu = false,
+    intensity = 1,
+  ): void {
+    const visible = Math.max(
+      40,
+      Math.min(this.flakes.length, Math.round((this.flakes.length * intensity) / 1.8)),
+    );
+    for (let index = 0; index < visible; index += 1) {
+      const f = this.flakes[index];
       const px = f.x * w;
       const py = f.y * h;
       const alpha = 0.18 + f.z * 0.22;

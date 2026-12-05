@@ -1,12 +1,12 @@
 {
   "name": "omsk-347",
   "private": true,
-  "version": "2.6.1",
+  "version": "2.7.0",
   "type": "module",
   "description": "ОМСК 347 — вечерний рейс. Аркадная игра для Game Jam 2026 (кейс «Омск»).",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/stamp-sw.mjs dist",
     "preview": "vite preview --host",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -14,7 +14,8 @@
     "icons": "node tools/make_icons.mjs",
     "shots": "node tools/screenshots.mjs",
     "release": "npm run build && node tools/release.mjs",
-    "qa": "node tools/qa.mjs"
+    "qa": "node tools/qa.mjs",
+    "build:pages": "tsc --noEmit && OMSK_PAGES=1 vite build && node tools/stamp-sw.mjs dist-pages"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

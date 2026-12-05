@@ -1,4 +1,5 @@
 import type { RunResult } from '../../game/types';
+import { starGoalsFor, type StarGoalView } from '../../game/scoring';
 import { formatMoney, formatTime, plural } from '../../utils/math';
 
 export interface ResultElements {
@@ -16,6 +17,9 @@ export interface ResultElements {
   events: HTMLElement;
   stamp: HTMLElement;
   people: HTMLElement;
+  goals: HTMLElement;
+  breakdown: HTMLElement;
+  hint: HTMLElement;
 }
 
 export interface ResultView {
@@ -35,6 +39,9 @@ export interface ResultView {
   time: string;
   reason: string;
   events: string;
+  goals: StarGoalView[];
+  breakdown: { label: string; value: number }[];
+  hint: string;
 }
 
 /** Всё, что нужно нарисовать в газете, без побочных эффектов и записи сейва. */
@@ -84,6 +91,20 @@ export function buildResultView(res: RunResult, prevBest: number): ResultView {
       ? ' · ларёк не дождался'
       : '';
   const decisions = res.events.map((e) => e.label);
+  const goals = starGoalsFor(res);
+  const unmet = goals.filter((goal) => !goal.ok);
+  let hint = '';
+  if (!res.win) {
+    if (res.complaints > 0) hint = 'Жалобы: пассажирам важна именно их остановка.';
+    else if (res.leftBehind > 0) hint = 'Люди остались: тормози у каждой остановки, даже если очередь большая.';
+    else if (res.condition < 45) hint = 'Кузов: объезжай ямы, конусы и не бей машины.';
+    else if (res.timeLeft <= 5) hint = 'Время: не стой на красный дольше, чем нужно, и не жди лишнего.';
+    else hint = 'Повтори этот вечер и попробуй другой набор решений.';
+  } else if (unmet.length > 0) {
+    hint = `До ★★★: ${unmet.map((goal) => `${goal.label} (${goal.value})`).join(' · ')}.`;
+  } else {
+    hint = 'Идеальный рейс. Город запомнит этот вечер.';
+  }
 
   return {
     kicker,
@@ -104,6 +125,9 @@ export function buildResultView(res: RunResult, prevBest: number): ResultView {
       ? `${res.delivered}/${res.totalWaiting} · ${res.perfectStops} идеальных${missed ? ` · ${missed} пропуск` : ''}${complaintBit}${leftBit}${requestBit} · ${res.score}`
       : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} пассажиров · ${res.score}`,
     events: decisions.length > 0 ? decisions.slice(0, 3).join(' · ') : 'без происшествий',
+    goals,
+    breakdown: res.scoreParts,
+    hint,
   };
 }
 
@@ -121,6 +145,28 @@ export function paintResult(els: ResultElements, view: ResultView): void {
   els.time.textContent = view.time;
   els.reason.textContent = view.reason;
   els.events.textContent = view.events;
+  els.hint.textContent = view.hint;
+
+  els.goals.replaceChildren();
+  for (const goal of view.goals) {
+    const item = document.createElement('span');
+    item.className = `paper__goal${goal.ok ? ' is-ok' : ''}`;
+    item.textContent = `${goal.ok ? '✓' : '·'} ${goal.label} — ${goal.value}`;
+    item.title = `сейчас: ${goal.value}`;
+    els.goals.appendChild(item);
+  }
+
+  els.breakdown.replaceChildren();
+  for (const part of view.breakdown) {
+    const row = document.createElement('span');
+    row.className = `paper__part${part.value < 0 ? ' is-minus' : ''}`;
+    const label = document.createElement('em');
+    label.textContent = part.label;
+    const value = document.createElement('b');
+    value.textContent = `${part.value > 0 ? '+' : ''}${part.value}`;
+    row.append(label, value);
+    els.breakdown.appendChild(row);
+  }
 
   const stars = els.stars.children;
   for (let i = 0; i < stars.length; i += 1) {

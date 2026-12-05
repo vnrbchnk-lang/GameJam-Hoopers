@@ -25,6 +25,7 @@ export const SIDE_EVENTS: SideEventDef[] = [
           tone: 'good',
           time: -9,
           reputation: 2,
+          flags: ['waited_tram'],
         },
       },
       {
@@ -178,6 +179,7 @@ export const SIDE_EVENTS: SideEventDef[] = [
           tone: 'good',
           time: -14,
           reputation: 7,
+          flags: ['helped_faint'],
         },
       },
       {
@@ -250,6 +252,7 @@ export const SIDE_EVENTS: SideEventDef[] = [
           reputation: -2,
           comboReset: true,
           speedCap: 50,
+          flags: ['taxi_race'],
         },
       },
     ],
@@ -422,6 +425,7 @@ export const SIDE_EVENTS: SideEventDef[] = [
           tone: 'good',
           time: -12,
           reputation: 5,
+          flags: ['returned_lost'],
         },
       },
       {
@@ -618,6 +622,7 @@ export const SIDE_EVENTS: SideEventDef[] = [
   {
     id: 'gates',
     at: 8_000,
+    route: 'evening-347',
     title: 'Свадьба у Тарских ворот',
     visual: 'crowd',
     choices: [
@@ -646,6 +651,7 @@ export const SIDE_EVENTS: SideEventDef[] = [
   {
     id: 'tire',
     at: 50_000,
+    route: 'evening-347',
     title: 'Шиномонтаж у Площади',
     visual: 'fare',
     choices: [
@@ -705,6 +711,371 @@ export const SIDE_EVENTS: SideEventDef[] = [
       },
     ],
   },
+  {
+    id: 'candy',
+    at: 20_000,
+    title: 'Ириски от Нины Петровны',
+    visual: 'crowd',
+    requiresOnboard: 2,
+    choices: [
+      {
+        id: 'take',
+        label: 'Взять конфетку',
+        hint: '−2 с · репутация +2',
+        effect: {
+          tone: 'good',
+          time: -2,
+          reputation: 2,
+          flags: ['nina_friend'],
+        },
+      },
+      {
+        id: 'refuse',
+        label: 'Смотреть на дорогу',
+        hint: '+1 с · без перемен',
+        effect: {
+          tone: 'neutral',
+          time: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'nina-kiosk',
+    at: 119_000,
+    title: 'Нина Петровна просит к ларьку',
+    visual: 'fare',
+    requiresFlags: ['nina_friend'],
+    choices: [
+      {
+        id: 'stop',
+        label: 'Прижаться и подождать',
+        hint: '−8 с · +50 ₽ · репутация +3',
+        effect: {
+          tone: 'good',
+          time: -8,
+          money: 50,
+          reputation: 3,
+          flags: ['nina_thanked'],
+        },
+      },
+      {
+        id: 'later',
+        label: 'Извиниться и ехать',
+        hint: '+2 с · репутация −2',
+        effect: {
+          tone: 'bad',
+          time: 2,
+          reputation: -2,
+          flags: ['nina_offended'],
+        },
+      },
+    ],
+  },
+  {
+    id: 'regulars',
+    at: 44_000,
+    title: 'Постоянные пассажиры',
+    visual: 'crowd',
+    minReputation: 70,
+    choices: [
+      {
+        id: 'greet',
+        label: 'Поздороваться с каждым',
+        hint: '−4 с · +30 ₽ · репутация +3',
+        effect: {
+          tone: 'good',
+          time: -4,
+          money: 30,
+          reputation: 3,
+        },
+      },
+      {
+        id: 'schedule',
+        label: 'Ехать по расписанию',
+        hint: '+2 с · репутация −2',
+        effect: {
+          tone: 'bad',
+          time: 2,
+          reputation: -2,
+        },
+      },
+    ],
+  },
+  {
+    id: 'inspector',
+    at: 71_000,
+    title: 'Контролёр на остановке',
+    visual: 'crowd',
+    maxReputation: 35,
+    choices: [
+      {
+        id: 'papers',
+        label: 'Показать документы',
+        hint: '−9 с · репутация +1',
+        effect: {
+          tone: 'neutral',
+          time: -9,
+          reputation: 1,
+          flags: ['checked'],
+        },
+      },
+      {
+        id: 'argue',
+        label: 'Спорить и ехать',
+        hint: '+3 с · репутация −4',
+        effect: {
+          tone: 'bad',
+          time: 3,
+          reputation: -4,
+        },
+      },
+    ],
+  },
+  {
+    id: 'taxi-block',
+    at: 102_000,
+    title: 'Таксист возвращается',
+    visual: 'taxi',
+    requiresFlags: ['taxi_race'],
+    choices: [
+      {
+        id: 'yield',
+        label: 'Пропустить и извиниться',
+        hint: '−5 с · репутация +2',
+        effect: {
+          tone: 'good',
+          time: -5,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'hold',
+        label: 'Держать полосу',
+        hint: '+2 с · кузов −5 · репутация −2',
+        effect: {
+          tone: 'bad',
+          time: 2,
+          condition: -5,
+          reputation: -2,
+          comboReset: true,
+        },
+      },
+    ],
+  },
+  {
+    id: 'grateful',
+    at: 133_000,
+    title: 'Слух о добром водителе',
+    visual: 'crowd',
+    requiresFlags: ['helped_faint'],
+    choices: [
+      {
+        id: 'free',
+        label: 'Подвезти бесплатно',
+        hint: '−3 с · −30 ₽ · репутация +4',
+        effect: {
+          tone: 'good',
+          time: -3,
+          money: -30,
+          reputation: 4,
+        },
+      },
+      {
+        id: 'ticket',
+        label: 'По билету, как всех',
+        hint: '+1 с · +20 ₽ · репутация +1',
+        effect: {
+          tone: 'neutral',
+          time: 1,
+          money: 20,
+          reputation: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'radio-praise',
+    at: 56_000,
+    title: 'Диспетчер хвалит в эфире',
+    visual: 'none',
+    minReputation: 60,
+    choices: [
+      {
+        id: 'modest',
+        label: 'Скромно согласиться',
+        hint: '−1 с · репутация +1',
+        effect: {
+          tone: 'good',
+          time: -1,
+          reputation: 1,
+        },
+      },
+      {
+        id: 'joke',
+        label: 'Пошутить в ответ',
+        hint: '−2 с · репутация +2',
+        effect: {
+          tone: 'good',
+          time: -2,
+          reputation: 2,
+        },
+      },
+    ],
+  },
+  {
+    id: 'night-owl',
+    at: 138_000,
+    title: 'Ночной пассажир',
+    visual: 'crowd',
+    maxReputation: 40,
+    choices: [
+      {
+        id: 'drive',
+        label: 'Довезти до конечной',
+        hint: '−6 с · +40 ₽ · репутация +4',
+        effect: {
+          tone: 'good',
+          time: -6,
+          money: 40,
+          reputation: 4,
+        },
+      },
+      {
+        id: 'drop',
+        label: 'Высадить у моста',
+        hint: '+2 с · репутация −5',
+        effect: {
+          tone: 'bad',
+          time: 2,
+          reputation: -5,
+        },
+      },
+    ],
+  },
+  {
+    id: 'amur-fog',
+    at: 34_000,
+    route: 'night-amur',
+    title: 'Туман с Иртыша',
+    visual: 'wind',
+    choices: [
+      {
+        id: 'slow',
+        label: 'Сбросить и включить дворники',
+        hint: '−7 с · репутация +2',
+        effect: {
+          tone: 'good',
+          time: -7,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'hold',
+        label: 'Держать курс по памяти',
+        hint: '+3 с · кузов −5',
+        effect: {
+          tone: 'bad',
+          time: 3,
+          condition: -5,
+          comboReset: true,
+          speedCap: 45,
+        },
+      },
+    ],
+  },
+  {
+    id: 'night-bus',
+    at: 64_000,
+    route: 'night-amur',
+    title: 'Ночной автобус',
+    visual: 'rival',
+    choices: [
+      {
+        id: 'behind',
+        label: 'Встать следом',
+        hint: '−8 с · репутация +2',
+        effect: {
+          tone: 'good',
+          time: -8,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'pass',
+        label: 'Обогнать по правой',
+        hint: '+3 с · кузов −6 · репутация −2',
+        effect: {
+          tone: 'bad',
+          time: 3,
+          condition: -6,
+          reputation: -2,
+          comboReset: true,
+          speedCap: 50,
+        },
+      },
+    ],
+  },
+  {
+    id: 'chkalovsk-market',
+    at: 114_000,
+    route: 'night-amur',
+    title: 'Ночной рынок',
+    visual: 'fare',
+    choices: [
+      {
+        id: 'stop',
+        label: 'Прижаться, люди с сумками',
+        hint: '−6 с · +40 ₽ · репутация +2',
+        effect: {
+          tone: 'good',
+          time: -6,
+          money: 40,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'pass',
+        label: 'Проехать мимо',
+        hint: '+2 с · репутация −2',
+        effect: {
+          tone: 'bad',
+          time: 2,
+          reputation: -2,
+        },
+      },
+    ],
+  },
+  {
+    id: 'last-stop',
+    at: 142_000,
+    route: 'night-amur',
+    title: 'Последняя остановка',
+    visual: 'crowd',
+    requiresOnboard: 1,
+    choices: [
+      {
+        id: 'wait',
+        label: 'Подождать, пока все выйдут',
+        hint: '−5 с · репутация +3',
+        effect: {
+          tone: 'good',
+          time: -5,
+          reputation: 3,
+        },
+      },
+      {
+        id: 'hurry',
+        label: 'Поторопить',
+        hint: '+1 с · репутация −3',
+        effect: {
+          tone: 'bad',
+          time: 1,
+          reputation: -3,
+        },
+      },
+    ],
+  },
 ];
 
 /** Найти определение события по id. */
@@ -737,9 +1108,12 @@ export function planEvents(
   seed: number,
   avoid: string[] = [],
   target = EVENTS_PER_RUN,
+  routeId?: string,
 ): string[] {
   const rng = makeRng(seed >>> 0);
-  const pool = SIDE_EVENTS;
+  const pool = routeId
+    ? SIDE_EVENTS.filter((event) => !event.route || event.route === routeId)
+    : SIDE_EVENTS;
   const avoidSet = new Set(avoid);
   const fresh = shuffle(pool.filter((e) => !avoidSet.has(e.id)), rng);
   const stale = shuffle(pool.filter((e) => avoidSet.has(e.id)), rng);

@@ -1,5 +1,6 @@
 import type { DistrictDef, GameState, RouteDef } from '../../game/types';
 import { districtAt } from '../../game/route';
+import { STOP_RULES } from '../../game/model';
 import { clamp, formatClock, formatMeters, formatTime } from '../../utils/math';
 import { el, svgEl } from '../dom';
 
@@ -18,6 +19,7 @@ export class Hud {
   private readonly stop = el('hud-stop');
   private readonly distance = el('hud-distance');
   private readonly exit = el('hud-exit');
+  private readonly perfect = el('hud-perfect');
   private readonly time = el('hud-time');
   private readonly timerFill = el('hud-timer-fill');
   private readonly timerLabel = el('hud-timer-label');
@@ -66,7 +68,7 @@ export class Hud {
       marker.style.left = `${Math.min(100, (stop.at / route.finalAt) * 100)}%`;
       const dot = document.createElement('i');
       const label = document.createElement('em');
-      label.textContent = stop.name;
+      label.textContent = stop.short;
       marker.append(dot, label);
       this.dots.appendChild(marker);
     }
@@ -101,7 +103,12 @@ export class Hud {
     this.timerLabel.textContent = formatTime(state.timeLeft);
     const kmh = Math.round(state.speed);
     this.speedoValue.textContent = String(kmh);
-    this.speedoValue.style.color = state.speed <= 30 ? 'var(--teal)' : 'var(--paper)';
+    this.speedoValue.style.color =
+      state.speed <= STOP_RULES.perfectSpeed
+        ? '#7fd6a8'
+        : state.speed <= STOP_RULES.boardSpeed
+          ? 'var(--teal)'
+          : 'var(--paper)';
     this.speedoFill.style.strokeDasharray = `${clamp(kmh / 90, 0, 1) * 75} 100`;
     this.timerFill.style.width = `${clamp((state.timeLeft / runDuration) * 100, 0, 100)}%`;
     this.timerFill.style.background = state.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
@@ -116,10 +123,14 @@ export class Hud {
     this.money.textContent = Math.round(state.money).toLocaleString('ru-RU');
     this.reputation.textContent = String(Math.round(state.reputation));
     this.reputation.style.color = state.reputation < 40 ? 'var(--red-2)' : '';
+    const perfectReady =
+      state.speed <= STOP_RULES.perfectSpeed && state.laneFloat > STOP_RULES.perfectLane;
+    this.perfect.textContent = perfectReady ? 'идеально' : '';
+    this.perfect.classList.toggle('is-on', perfectReady);
     const progressPct = clamp((state.z / route.finalAt) * 100, 0, 100);
     this.progress.style.width = `${progressPct}%`;
     this.progressBus.style.left = `${progressPct}%`;
-    this.district.textContent = districtAt(state.z).name;
+    this.district.textContent = districtAt(state.z, route).name;
     if (state.combo > 1) {
       this.combo.classList.add('is-on');
       const b = this.combo.querySelector('b');
@@ -152,7 +163,7 @@ export class Hud {
     this.routeCard.classList.toggle('is-lane-ready', laneReady);
     this.rightButton?.classList.toggle('is-cue', approaching && !laneReady);
     this.brakeButton?.classList.toggle('is-cue', braking && laneReady);
-    const d = districtAt(state.z);
+    const d = districtAt(state.z, route);
     if (d.id !== this.lastDistrict) {
       this.lastDistrict = d.id;
       if (state.runTime > 1) this.hooks.onDistrict(d);

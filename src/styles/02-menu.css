@@ -329,20 +329,6 @@
   margin-top: clamp(22px, 4vh, 40px);
 }
 
-.menu__actions .btn--daily {
-  gap: 9px;
-}
-
-.menu__actions .btn--daily em {
-  padding-left: 9px;
-  border-left: 1px solid rgba(246, 239, 223, 0.22);
-  color: var(--yellow);
-  font-size: 9px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
 .menu__note {
   display: flex;
   flex-wrap: wrap;

@@ -1,3 +1,5 @@
+import type { WeatherId } from './weather';
+
 export type DistrictId = 'center' | 'bridge' | 'left';
 
 export type PassengerKind =
@@ -30,8 +32,12 @@ export interface SideRequest {
   id: string;
   passengerId: string;
   passengerName: string;
-  /** Позиция ларька вдоль маршрута. */
+  /** Позиция точки вдоль маршрута. */
   z: number;
+  /** Радиус кармана, порог скорости и чаевые — из RouteDef. */
+  zone?: number;
+  speed?: number;
+  tip?: number;
   status: 'announced' | 'done' | 'failed';
 }
 
@@ -41,8 +47,10 @@ export interface StopDef {
   short: string;
   /** Позиция вдоль маршрута, в дорожных пикселях. */
   at: number;
-  /** Id именных пассажиров из каталога CAST. */
+  /** Пул именных пассажиров из каталога CAST. */
   cast: string[];
+  /** Сколько именных из пула сажаем на этом рейсе. */
+  castCount?: number;
   /** Сколько безымянных пассажиров добавляет генератор. */
   extra: number;
   blurb: string;
@@ -81,6 +89,46 @@ export interface TrafficLightState {
   passed: boolean;
 }
 
+export type LandmarkKind = 'theater' | 'factory' | 'depot' | 'sign';
+
+/** Крупный объект города на фоне: театр, завод, автопарк, плакат. */
+export interface LandmarkDef {
+  kind: LandmarkKind;
+  at: number;
+  /** Смещение по X от маршрутки, в мировых пикселях. */
+  offset?: number;
+  /** Масштаб относительно базового. */
+  scale?: number;
+  title?: string;
+  subtitle?: string;
+}
+
+/** Остановка по просьбе пассажира: ларёк, аптека, рынок. */
+export interface SideRequestDef {
+  id: string;
+  z: number;
+  announceZ?: number;
+  zone?: number;
+  speed?: number;
+  tip: number;
+  reputation: number;
+  /** Своя реплика; иначе берётся по типу пассажира. */
+  line?: string;
+  /** Требовать именного пассажира в салоне. */
+  requiresNamed?: boolean;
+}
+
+/** Особые точки маршрута: снегоуборщик, автобус, ремонт. */
+export interface RouteSpecials {
+  plowFrom: number;
+  plowTo: number;
+  busFrom: number;
+  busTo: number;
+  roadworksFrom: number;
+  roadworksTo: number;
+  roadworksAt: number;
+}
+
 export interface RouteDef {
   id: string;
   name: string;
@@ -94,6 +142,9 @@ export interface RouteDef {
   lights: TrafficLightDef[];
   startClock: number;
   duration: number;
+  landmarks: LandmarkDef[];
+  sideRequests: SideRequestDef[];
+  specials: RouteSpecials;
 }
 
 /** Параметры одного рейса: износ, время, погода и мета-бонусы автопарка. */
@@ -114,6 +165,8 @@ export interface RunOptions {
   eventDecisionTime?: number;
   /** События прошлых рейсов: план старается их не повторять. */
   avoidEvents?: string[];
+  /** Погода вечера: снег, метель, гололёд или ясно. */
+  weather?: WeatherId;
   label?: string;
 }
 
@@ -127,6 +180,8 @@ export interface EventEffect {
   reputation?: number;
   comboReset?: boolean;
   speedCap?: number;
+  /** Флаги-последствия: их проверяют поздние события и газета. */
+  flags?: string[];
 }
 
 export interface EventChoice {
@@ -146,6 +201,11 @@ export interface SideEventDef {
   /** Условия по репутации в момент срабатывания. */
   minReputation?: number;
   maxReputation?: number;
+  /** Цепочка: событие нужно, только если игрок уже сделал выбор. */
+  requiresFlags?: string[];
+  forbidsFlags?: string[];
+  /** Маршрут, к которому относится событие. Без поля — общий город. */
+  route?: string;
   choices: EventChoice[];
 }
 
@@ -251,6 +311,8 @@ export interface GameState {
   /** Не влезли в салон или остались на пропущенной остановке. */
   leftBehind: number;
   sideRequest: SideRequest | null;
+  /** Какие просьбы уже отработаны: следующая точка не повторяется. */
+  sideRequestDone: string[];
   requestsServed: number;
   requestsFailed: number;
   pendingEvent: PendingEvent | null;
@@ -258,6 +320,8 @@ export interface GameState {
   eventPlan: string[];
   doneEvents: string[];
   eventLog: EventLogEntry[];
+  /** Последствия выборов этого рейса. */
+  flags: string[];
   nextStop: number;
   failure: string | null;
   arrivalT: number;
@@ -268,6 +332,7 @@ export interface GameState {
   events: GameEvent[];
   seed: number;
   runTime: number;
+  weather: WeatherId;
 }
 
 export type GameEvent =
@@ -303,6 +368,7 @@ export type GameEvent =
   | { type: 'milestone'; z: number }
 
 export interface ResultPerson {
+  id: string;
   name: string;
   kind: PassengerKind;
   story: string;
@@ -330,4 +396,6 @@ export interface RunResult {
   people: ResultPerson[];
   stars: number;
   score: number;
+  /** Из чего сложились очки: без скрытой арифметики на экране итогов. */
+  scoreParts: { label: string; value: number }[];
 }

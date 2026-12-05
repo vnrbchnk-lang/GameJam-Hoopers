@@ -22,12 +22,14 @@
       content="Один вечерний рейс. Шесть остановок. Один город. Аркада для Game Jam 2026."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://raw.githubusercontent.com/vnrbchnk-lang/GameJam-Hoopers/main/screenshots/og-cover.png" />
+    <meta property="og:url" content="https://vnrbchnk-lang.github.io/GameJam-Hoopers/" />
+    <meta property="og:image" content="https://vnrbchnk-lang.github.io/GameJam-Hoopers/og-cover.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ОМСК 347 — вечерний рейс" />
     <meta name="twitter:description" content="Одна смена. Шесть остановок. Один город." />
+    <link rel="canonical" href="https://vnrbchnk-lang.github.io/GameJam-Hoopers/" />
     <title>ОМСК 347 — вечерний рейс</title>
   </head>
   <body>
@@ -72,7 +74,7 @@
 
         <div class="menu">
           <div class="menu__copy">
-            <p class="eyebrow reveal" style="--d: 0.05s">вечерний рейс · 18:40</p>
+            <p class="eyebrow reveal" id="menu-eyebrow" style="--d: 0.05s">вечерний рейс · 18:40</p>
             <h1 class="logo reveal" style="--d: 0.12s">
               <span class="logo__city">ОМСК</span>
               <span class="logo__route"><i>347</i><em>маршрут</em></span>
@@ -85,23 +87,24 @@
               </button>
               <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
             </div>
+            <div class="menu__routes reveal" id="menu-routes" role="group" aria-label="Выбор вечера" style="--d: 0.32s">
+              <button class="route-chip is-on" type="button" data-route="evening-347">
+                <b>Вечерний</b><span>347 · центр</span>
+              </button>
+              <button class="route-chip" type="button" data-route="night-amur">
+                <b>Ночь</b><span>Амур · Чкаловск</span>
+              </button>
+            </div>
             <p class="menu__best reveal" id="menu-best-inline" style="--d: 0.36s">рекорд: —</p>
           </div>
 
           <aside class="ticket reveal" style="--d: 0.5s" aria-label="Маршрут смены">
             <div class="ticket__top">
-              <span>МАРШРУТ</span><b>347</b><span>ВЕЧЕР</span>
+              <span>МАРШРУТ</span><b id="ticket-number">347</b><span id="ticket-shift">ВЕЧЕР</span>
             </div>
             <div class="ticket__route">
               <div class="ticket__line"></div>
-              <ol class="ticket__stops">
-                <li><i></i><span>Драмтеатр</span><em>18:48</em></li>
-                <li><i></i><span>Любинский</span><em>18:58</em></li>
-                <li><i></i><span>Площадь</span><em>19:07</em></li>
-                <li><i></i><span>Мост</span><em>19:17</em></li>
-                <li><i></i><span>Заводская</span><em>19:32</em></li>
-                <li><i></i><span>Левый берег</span><em>19:48</em></li>
-              </ol>
+              <ol class="ticket__stops" id="ticket-stops"></ol>
             </div>
             <div class="ticket__bottom">
               <span>ИРТЫШ</span><span class="ticket__barcode" aria-hidden="true"></span><span>ОМСК</span>
@@ -112,6 +115,7 @@
 
         <footer class="menu__foot">
           <button id="btn-about" class="linkbtn" type="button">Об игре</button>
+          <button id="btn-diary" class="linkbtn" type="button">Дневник</button>
           <button id="btn-records" class="linkbtn" type="button">Рекорды</button>
         </footer>
       </section>
@@ -126,6 +130,7 @@
                 <strong id="hud-stop">Драмтеатр</strong>
                 <span id="hud-distance">600 м</span>
                 <span id="hud-exit" class="hud__exit"></span>
+                <span id="hud-perfect" class="hud__perfect" aria-live="polite"></span>
               </div>
             </div>
 
@@ -217,6 +222,25 @@
           </button>
         </div>
 
+        <div id="run-intro" class="run-intro" aria-hidden="true">
+          <div class="run-intro__card">
+            <span class="run-intro__kicker" id="run-intro-kicker">18:40 · ВЕЧЕРНИЙ РЕЙС</span>
+            <strong class="run-intro__title" id="run-intro-title">ЛЮБИНСКИЙ ПРОСПЕКТ</strong>
+            <em class="run-intro__sub" id="run-intro-sub">347 · до Левого берега</em>
+            <span class="run-intro__weather" id="run-intro-weather"></span>
+            <i class="run-intro__line"></i>
+            <span class="run-intro__hint">нажми, чтобы поехать</span>
+          </div>
+        </div>
+
+        <div id="run-outro" class="run-outro" aria-hidden="true">
+          <div class="run-outro__card">
+            <span class="run-outro__kicker" id="run-outro-kicker">КОНЕЧНАЯ</span>
+            <b class="run-outro__title" id="run-outro-title">ЛЕВЫЙ БЕРЕГ</b>
+            <em class="run-outro__sub" id="run-outro-sub">смена закрыта</em>
+          </div>
+        </div>
+
         <div id="pause" class="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <div class="modal__panel">
             <h2 id="pause-title">Пауза</h2>
@@ -239,7 +263,7 @@
                 <span class="paper__city">ОМСК</span>
                 <h2>ВЕЧЕРНИЙ РЕЙС</h2>
               </div>
-              <div class="paper__date"><span id="result-date">05.12.2026</span><br /><span>вечерний выпуск</span></div>
+              <div class="paper__date"><span id="result-date">05.12.2026</span><br /><span id="result-weather">снег · вечерний выпуск</span></div>
             </header>
             <div class="paper__rule"></div>
             <p class="paper__kicker" id="result-kicker">СМЕНА ЗАКРЫТА</p>
@@ -258,6 +282,7 @@
                 <i>★</i><i>★</i><i>★</i>
               </div>
             </div>
+            <div class="paper__goals" id="result-goals" aria-label="Условия трёх звёзд"></div>
 
             <div class="paper__people" id="result-people" aria-label="Истории пассажиров"></div>
 
@@ -265,10 +290,14 @@
               <span>ЛЮБИНСКИЙ</span><i></i><i></i><i></i><i></i><i></i><i></i><span>ЛЕВЫЙ БЕРЕГ</span>
             </div>
             <p class="paper__reason" id="result-reason"></p>
+            <p class="paper__hint" id="result-hint"></p>
             <p class="paper__events" id="result-events"></p>
+            <div class="paper__breakdown" id="result-breakdown" aria-label="Из чего сложились очки"></div>
             <div class="paper__stamp" id="result-stamp">ЛИЧНЫЙ РЕКОРД</div>
             <div class="paper__actions">
-              <button id="btn-again" class="btn btn--primary" type="button">Ещё рейс</button>
+              <button id="btn-again" class="btn btn--primary" type="button">Новый рейс</button>
+              <button id="btn-retry" class="btn btn--ghost" type="button">Повторить вечер</button>
+              <button id="btn-poster" class="btn btn--ghost" type="button">Газета PNG</button>
               <button id="btn-result-menu" class="btn btn--ghost" type="button">В меню</button>
               <button id="btn-share" class="btn btn--quiet" type="button">Поделиться</button>
             </div>
@@ -301,7 +330,7 @@
             <span><kbd>Esc</kbd> пауза</span>
             <span><kbd>M</kbd> звук</span>
           </div>
-          <p class="modal__fine">Красный — тормози. Остановка — нижняя полоса.</p>
+          <p class="modal__fine">Красный — тормози. Остановка — нижняя полоса; ниже 8 км/ч — идеальная и чаевые.</p>
           <button class="btn btn--primary modal__cta" data-close="howto" type="button">Понятно</button>
         </div>
       </div>
@@ -365,6 +394,17 @@
         </div>
       </div>
 
+      <div id="modal-diary" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="diary-title">
+        <div class="modal__panel">
+          <button class="modal__close" data-close="diary" type="button" aria-label="Закрыть">×</button>
+          <p class="eyebrow">пассажирский дневник</p>
+          <h2 id="diary-title">Кого ты довёз</h2>
+          <p class="modal__fine" id="diary-fine">Пока пусто. Каждый рейс знакомит с новыми людьми.</p>
+          <div class="diary" id="diary-list"></div>
+          <button class="btn btn--primary modal__cta" data-close="diary" type="button">Закрыть</button>
+        </div>
+      </div>
+
       <div id="modal-records" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="records-title">
         <div class="modal__panel">
           <button class="modal__close" data-close="records" type="button" aria-label="Закрыть">×</button>
@@ -373,6 +413,30 @@
           <ol class="records" id="records-list"></ol>
           <p class="modal__fine" id="records-fine">Пусто</p>
           <button class="btn btn--primary modal__cta" data-close="records" type="button">Закрыть</button>
+        </div>
+      </div>
+
+      <div id="modal-issue" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="issue-title">
+        <div class="modal__panel modal__panel--issue">
+          <button class="modal__close" data-close="issue" type="button" aria-label="Закрыть">×</button>
+          <article class="issue" id="issue-paper">
+            <header class="issue__head">
+              <span>ОМСК · ВЕЧЕРНИЙ РЕЙС</span>
+              <em id="issue-date">05.12.2026</em>
+            </header>
+            <p class="issue__kicker" id="issue-kicker">ВЫПУСК ИЗ АРХИВА</p>
+            <h2 id="issue-title">Водитель 347-го</h2>
+            <p class="issue__sub" id="issue-sub"></p>
+            <div class="issue__stats" id="issue-stats"></div>
+            <div class="issue__people" id="issue-people"></div>
+            <p class="issue__decisions" id="issue-decisions"></p>
+            <p class="issue__fine" id="issue-fine"></p>
+          </article>
+          <div class="issue__actions">
+            <button id="btn-issue-poster" class="btn btn--primary" type="button">Скачать газету</button>
+            <button id="btn-issue-replay" class="btn btn--ghost" type="button">Повторить вечер</button>
+            <button class="btn btn--quiet" data-close="issue" type="button">Закрыть</button>
+          </div>
         </div>
       </div>
 

@@ -915,8 +915,18 @@ def main() -> None:
     }
     for name, sig in effects.items():
         if name in ("engine", "wind"):
+            # Лупы двигателя и ветра — 22 кГц mono: без кодека, без щелчка на стыке.
             sig = fade_edges(sig, 12)
-        write_wav(os.path.join(OUT, f"{name}.wav"), sig)
+            mono = sig if sig.ndim == 1 else sig.mean(axis=0)
+            write_wav(os.path.join(OUT, f"{name}-loop.wav"), mono[::2], sr=SR // 2)
+        else:
+            tmp = os.path.join(OUT, f"{name}.wav")
+            write_wav(tmp, sig)
+            encode_mp3(
+                tmp,
+                os.path.join(OUT, f"{name}.mp3"),
+                ("-ac", "1", "-ar", "22050", "-b:a", "64k"),
+            )
     print("Готово:", OUT)
 
 

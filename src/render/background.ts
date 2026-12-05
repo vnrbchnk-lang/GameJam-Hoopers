@@ -973,15 +973,22 @@ export function drawMenuCity(
   ctx: CanvasRenderingContext2D,
   w: number,
   time: number,
+  routeId = 'evening-347',
 ): void {
+  const night = routeId === 'night-amur';
+  const district: DistrictId = night ? 'left' : 'center';
   const scroll = 12_000 + Math.sin(time * 0.05) * 80;
-  drawSky(ctx, w, 900, 'center', 0, time, true);
-  drawFarCity(ctx, w, scroll, 'center', 0, time);
-  drawMidCity(ctx, w, scroll, 'center', 0, time);
-  drawTrolleyWires(ctx, w, scroll, p('center'), 0);
-  drawNearCity(ctx, w, scroll, 'center', 0, time);
-  // Драмтеатр на входе.
-  drawTheater(ctx, w * 0.56 - 280, ROAD_TOP + 4, 620, 330, p('center'), 7, false);
+  drawSky(ctx, w, 900, district, 0, time, true);
+  drawFarCity(ctx, w, scroll, district, 0, time);
+  drawMidCity(ctx, w, scroll, district, 0, time);
+  drawTrolleyWires(ctx, w, scroll, p(district), 0);
+  drawNearCity(ctx, w, scroll, district, 0, time);
+  if (night) {
+    drawFactory(ctx, w * 0.56 - 280, ROAD_TOP + 4, 620, 330, p('left'), 11);
+  } else {
+    // Драмтеатр на входе.
+    drawTheater(ctx, w * 0.56 - 280, ROAD_TOP + 4, 620, 330, p('center'), 7, false);
+  }
   // Заснеженный тротуар.
   ctx.fillStyle = '#d9d2c4';
   ctx.fillRect(0, 516, w, 34);
@@ -989,7 +996,7 @@ export function drawMenuCity(
   ctx.fillRect(0, 512, w, 5);
   // Дальние фонари.
   for (let i = 0; i < 5; i += 1) {
-    drawLamp(ctx, 120 + i * 310, 548, 0.7, p('center'), time, false);
+    drawLamp(ctx, 120 + i * 310, 548, 0.7, p(district), time, false);
   }
 }
 

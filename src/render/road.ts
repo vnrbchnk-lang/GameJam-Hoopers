@@ -2,6 +2,7 @@ import type { GameState } from '../game/types';
 import type { Palette } from './theme';
 import { rgba } from './theme';
 import { clamp, makeRng } from '../utils/math';
+import { STOP_RULES } from '../game/model';
 
 /**
  * Боковая камера: дорога — горизонтальная полоса из трёх рядов.
@@ -145,18 +146,27 @@ export function drawRoad(args: RoadArgs): void {
   ctx.fillStyle = sheen;
   ctx.fillRect(0, ROAD_TOP, w, ROAD_BOTTOM - ROAD_TOP);
 
-  // Разметка.
+  // Разметка. Границы полос должны читаться с первого взгляда, особенно
+  // на телефоне: тонкие пунктиры терялись на тёмном асфальте.
   const dash = 74 * S;
   const gap = 58 * S;
   const offset = (scroll * S) % (dash + gap);
-  ctx.fillStyle = 'rgba(240,234,220,0.58)';
+  ctx.fillStyle = 'rgba(240,234,220,0.72)';
   for (const y of [ROAD_TOP + LANE_H, ROAD_TOP + LANE_H * 2]) {
     for (let x = -offset; x < w + dash; x += dash + gap) {
       ctx.fillRect(x, y - 2 * S, dash, Math.max(2, 4 * S));
     }
   }
+  // Мягкая подсветка полосы, в которой едет маршрутка.
+  const activeY = laneCenter(clamp(state.laneFloat, 0, 2));
+  const glow = ctx.createLinearGradient(0, activeY - LANE_H * 0.46, 0, activeY + LANE_H * 0.46);
+  glow.addColorStop(0, 'rgba(245,196,81,0)');
+  glow.addColorStop(0.5, 'rgba(245,196,81,0.075)');
+  glow.addColorStop(1, 'rgba(245,196,81,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, activeY - LANE_H * 0.46, w, LANE_H * 0.92);
   // Сплошная у тротуара.
-  ctx.fillStyle = 'rgba(245,196,81,0.38)';
+  ctx.fillStyle = 'rgba(245,196,81,0.5)';
   ctx.fillRect(0, ROAD_BOTTOM - 5 * S, w, Math.max(2, 3 * S));
 
   // Края: снег и грязь.
@@ -429,4 +439,66 @@ export function drawSnowBank(
     ctx.ellipse(x + 110 * S, y, 120 * S, 9 * S, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/**
+ * Подсказка у остановки: где тормозить, когда полоса и скорость готовы.
+ * Раньше идеальная остановка требовала ≤8 км/ч, но игрок этого не видел.
+ */
+export function drawStopApproach(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  dist: number,
+  speed: number,
+  laneFloat: number,
+  w: number,
+  S: number,
+): void {
+  if (dist < -700 || dist > 7000) return;
+  if (x < -320 * S || x > w + 320 * S) return;
+  const y = laneCenter(2);
+  const fade = clamp(1 - Math.max(0, dist - 4200) / 2800, 0, 1);
+  const laneReady = laneFloat > STOP_RULES.boardLane;
+  const slow = speed <= STOP_RULES.boardSpeed;
+  const perfect = speed <= STOP_RULES.perfectSpeed && laneFloat > STOP_RULES.perfectLane;
+  ctx.save();
+  ctx.globalAlpha = fade;
+
+  // Стоп-линия и карман остановки.
+  ctx.strokeStyle = perfect
+    ? 'rgba(127,214,168,0.95)'
+    : laneReady && slow
+      ? 'rgba(245,196,81,0.9)'
+      : 'rgba(245,196,81,0.55)';
+  ctx.lineWidth = Math.max(2, 4 * S);
+  ctx.setLineDash([16 * S, 8 * S]);
+  ctx.beginPath();
+  ctx.moveTo(x, y - LANE_H * 0.43);
+  ctx.lineTo(x, y + LANE_H * 0.43);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Шевроны перед карманом: подсказывают прижаться вниз.
+  if (dist > 0) {
+    ctx.strokeStyle = laneReady ? 'rgba(127,214,168,0.7)' : 'rgba(245,196,81,0.62)';
+    ctx.lineWidth = Math.max(2, 3 * S);
+    for (let i = 0; i < 3; i += 1) {
+      const cx = x - (90 + i * 74) * S;
+      ctx.beginPath();
+      ctx.moveTo(cx - 16 * S, y - 14 * S);
+      ctx.lineTo(cx, y);
+      ctx.lineTo(cx - 16 * S, y + 14 * S);
+      ctx.stroke();
+    }
+  }
+
+  // Подпись состояния — коротко, без абзацев.
+  const label = perfect ? 'ИДЕАЛЬНО' : laneReady && slow ? 'СТОП' : 'ВНИЗ · ТОРМОЗ';
+  const color = perfect ? '#7fd6a8' : laneReady && slow ? '#f5c451' : '#ffb4a2';
+  ctx.fillStyle = color;
+  ctx.font = `900 ${Math.max(7, 11 * S)}px Unbounded, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(label, x, y - LANE_H * 0.5);
+  ctx.restore();
 }

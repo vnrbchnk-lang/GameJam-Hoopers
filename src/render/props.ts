@@ -1,4 +1,4 @@
-import type { GameState } from '../game/types';
+import type { GameState, RouteDef } from '../game/types';
 import type { Palette } from './theme';
 import { ROUTE } from '../game/route';
 import { rgba } from './theme';
@@ -15,6 +15,7 @@ export function drawSidewalkProps(
   time: number,
   groundY: number,
   scale: number,
+  route: RouteDef = ROUTE,
 ): void {
   const slot = 950;
   const off = scroll * 0.985;
@@ -30,7 +31,7 @@ export function drawSidewalkProps(
       ? playerX + (state.sideRequest.z - state.z) * scale
       : Number.POSITIVE_INFINITY;
     const nearStop =
-      ROUTE.stops.some((s) => Math.abs(playerX + (s.at - state.z) * scale - x) < 430 * scale) ||
+      route.stops.some((s) => Math.abs(playerX + (s.at - state.z) * scale - x) < 430 * scale) ||
       Math.abs(requestX - x) < 430 * scale;
     if (roll < 0.24 && !nearStop) {
       drawProp(ctx, x, groundY, scale, (c) => drawKiosk(c, 0, 0, rng, pal, time));

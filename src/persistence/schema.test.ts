@@ -58,6 +58,12 @@ describe('схема сохранения', () => {
       condition: 80,
       date: 1,
       seed: 2,
+      routeId: 'evening-347',
+      headline: 'Тестовый рейс',
+      sub: '',
+      weather: 'снег',
+      people: [],
+      decisions: [],
     });
     expect(b.recentEvents).toEqual([]);
     expect(b.records).toEqual([]);
@@ -86,5 +92,41 @@ describe('схема сохранения', () => {
       seed: 42,
     });
     expect(save.records[4].seed).toBe(7);
+  });
+});
+
+describe('дневник и подшивка v6', () => {
+  it('чистит дневник, маршрут и расширенный архив', () => {
+    const save = parseSave({
+      version: 5,
+      metPassengers: ['nina', 'nina', 42, 'artem'],
+      lastRoute: 'night-amur',
+      records: [
+        {
+          score: 300,
+          stars: 2,
+          delivered: 10,
+          money: 500,
+          condition: 70,
+          date: 10,
+          seed: 7,
+          routeId: 'night-amur',
+          headline: 'Ночной рейс',
+          sub: 'Довёз',
+          weather: 'метель',
+          people: [{ name: 'Иван', story: 'Доехал' }, { name: 3 }],
+          decisions: ['Встать следом', 7],
+        },
+      ],
+    });
+    expect(save.metPassengers).toEqual(['nina', 'artem']);
+    expect(save.lastRoute).toBe('night-amur');
+    expect(save.records[0]).toMatchObject({
+      routeId: 'night-amur',
+      headline: 'Ночной рейс',
+      weather: 'метель',
+      decisions: ['Встать следом'],
+    });
+    expect(save.records[0].people).toEqual([{ name: 'Иван', story: 'Доехал' }]);
   });
 });

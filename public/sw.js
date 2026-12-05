@@ -1,6 +1,8 @@
 /* ОМСК 347 — офлайн-кэш оболочки PWA. Версия меняется вместе с релизом. */
-const CACHE = 'omsk-347-v15';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const CACHE = 'omsk-347-__CACHE_VERSION__';
+const BASE_SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const ASSETS = __ASSETS__;
+const SHELL = [...BASE_SHELL, ...ASSETS];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

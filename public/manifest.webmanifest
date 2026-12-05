@@ -32,5 +32,37 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshots/menu.png",
+      "sizes": "800x450",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Вечерний рейс 347: меню и маршрутный билет"
+    },
+    {
+      "src": "./screenshots/mobile.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Игра на телефоне: три полосы, пассажиры и тормоз"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Начать рейс",
+      "short_name": "Рейс",
+      "description": "Сразу в кабину 347-го",
+      "url": "./?play=1",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Рекорды",
+      "short_name": "Рекорды",
+      "description": "Архив лучших рейсов",
+      "url": "./?records=1",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }

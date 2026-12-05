@@ -14,6 +14,9 @@ const app = new App();
 (window as unknown as { __OMSK__?: unknown }).__OMSK__ = app.debug();
 void app.boot();
 
+window.addEventListener('error', (event) => app.handleFatal(event.error ?? event.message));
+window.addEventListener('unhandledrejection', (event) => app.handleFatal(event.reason));
+
 // PWA: офлайн-оболочка. Только на HTTPS/http и только в собранной версии.
 if (import.meta.env.PROD && location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

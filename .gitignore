@@ -6,3 +6,6 @@ test-results/
 playwright-report/
 tmp/
 *.tmp
+
+dist-pages/
+__pycache__/

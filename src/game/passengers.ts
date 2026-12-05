@@ -8,6 +8,8 @@ import { makeRng } from '../utils/math';
 
 interface CastDef {
   id: string;
+  /** К какому маршруту относится персонаж. */
+  route?: string;
   kind: PassengerKind;
   name: string;
   from: string;
@@ -97,6 +99,216 @@ export const CAST: CastDef[] = [
     line: 'До автопарка. Я там работаю.',
     thanks: 'Увидимся завтра. Смена в семь.',
     story: 'Лена вышла у автопарка и пожелала водителю спокойной смены.',
+  },
+  {
+    id: 'vera',
+    kind: 'worker',
+    name: 'Вера Сергеевна',
+    from: 'drama',
+    to: 'lubinsky',
+    line: 'До библиотеки, сынок. Там тепло.',
+    thanks: 'Спасибо. Книги доехали сухими.',
+    story: 'Вера Сергеевна довезла стопку книг до библиотеки на Любинском.',
+  },
+  {
+    id: 'timur',
+    kind: 'student',
+    name: 'Тимур',
+    from: 'drama',
+    to: 'square',
+    line: 'На репетицию. Опоздаю — простят.',
+    thanks: 'Спасибо, я успел.',
+    story: 'Тимур доехал до Площади и успел на репетицию оркестра.',
+  },
+  {
+    id: 'olya',
+    kind: 'student',
+    name: 'Оля',
+    from: 'lubinsky',
+    to: 'bridge',
+    line: 'На мост, к подруге. Только не гоните.',
+    thanks: 'Спасибо, я почти не замёрзла.',
+    story: 'Оля доехала до моста и встретила подругу на остановке.',
+  },
+  {
+    id: 'maksim',
+    kind: 'worker',
+    name: 'Максим',
+    from: 'lubinsky',
+    to: 'left-bank',
+    line: 'До Левого. Там смена в ночь.',
+    thanks: 'Спасибо, шеф. Успел.',
+    story: 'Максим доехал до Левого берега и ушёл на ночную смену.',
+  },
+  {
+    id: 'anya',
+    kind: 'student',
+    name: 'Аня',
+    from: 'square',
+    to: 'zavodskaya',
+    line: 'До Заводской. Там мастерская.',
+    thanks: 'Спасибо, краска не растеклась.',
+    story: 'Аня довезла холсты до мастерской на Заводской.',
+  },
+  {
+    id: 'kostya',
+    kind: 'worker',
+    name: 'Костя',
+    from: 'square',
+    to: 'left-bank',
+    line: 'Домой, наконец. Сутки на ногах.',
+    thanks: 'Спасибо. Домашние уже ждут.',
+    story: 'Костя доехал до Левого берега после суточной смены.',
+  },
+  {
+    id: 'polina',
+    kind: 'musician',
+    name: 'Полина',
+    from: 'bridge',
+    to: 'left-bank',
+    line: 'С виолончелью пустите? Она большая.',
+    thanks: 'Спасибо! Концерт был хороший.',
+    story: 'Полина довезла виолончель до Левого берега и сыграла вечерний концерт.',
+  },
+  {
+    id: 'rustam',
+    kind: 'worker',
+    name: 'Рустам',
+    from: 'bridge',
+    to: 'zavodskaya',
+    line: 'На завод. Ветер сегодня злой.',
+    thanks: 'Спасибо, что довезли.',
+    story: 'Рустам доехал до Заводской и успел на смену.',
+  },
+  {
+    id: 'zhenya',
+    kind: 'worker',
+    name: 'Женя',
+    from: 'zavodskaya',
+    to: 'left-bank',
+    line: 'До автопарка. Инструмент в багажнике.',
+    thanks: 'Спасибо, шеф. Завтра снова.',
+    story: 'Женя доехал до автопарка с ящиком инструментов.',
+  },
+  {
+    id: 'dasha',
+    kind: 'student',
+    name: 'Даша',
+    from: 'zavodskaya',
+    to: 'left-bank',
+    line: 'Последняя пара закончилась. Домой.',
+    thanks: 'Спасибо, что дождались.',
+    story: 'Даша доехала до Левого берега и уснула у окна.',
+  },
+  {
+    id: 'amur-ivan',
+    route: 'night-amur',
+    kind: 'worker',
+    name: 'Иван Кузьмич',
+    from: 'amur',
+    to: 'chkalovsk',
+    line: 'До Чкаловска, к брату. Печки топят, дым стоит.',
+    thanks: 'Спасибо, шеф. Добрался.',
+    story: 'Иван Кузьмич доехал до Чкаловска и рассказал про ночную смену на котельной.',
+  },
+  {
+    id: 'amur-katya',
+    route: 'night-amur',
+    kind: 'student',
+    name: 'Катя',
+    from: 'amur',
+    to: 'pobedy',
+    line: 'До Парка Победы. Там автобус до общежития.',
+    thanks: 'Спасибо, успела на пересадку.',
+    story: 'Катя доехала до Парка Победы и успела на последний автобус.',
+  },
+  {
+    id: 'pobedy-svetlana',
+    route: 'night-amur',
+    kind: 'babushka',
+    name: 'Светлана Павловна',
+    from: 'pobedy',
+    to: 'neftyaniki',
+    line: 'До Нефтяников, сынок. Там внуки.',
+    thanks: 'Вот, возьми пирожок. С капустой.',
+    story: 'Светлана Павловна довезла внукам пирожки и осталась на чай.',
+  },
+  {
+    id: 'pobedy-denis',
+    route: 'night-amur',
+    kind: 'student',
+    name: 'Денис',
+    from: 'pobedy',
+    to: 'most60',
+    line: 'На мост. Там друзья ждут с гитарой.',
+    thanks: 'Спасибо! Почти не опоздал.',
+    story: 'Денис доехал до моста и успел на ночной квартирник.',
+  },
+  {
+    id: 'most60-oleg',
+    route: 'night-amur',
+    kind: 'worker',
+    name: 'Олег',
+    from: 'most60',
+    to: 'neftyaniki',
+    line: 'До Нефтяников. Смена в шесть.',
+    thanks: 'Спасибо, что довезли.',
+    story: 'Олег доехал до Нефтяников и ушёл на раннюю смену.',
+  },
+  {
+    id: 'most60-alina',
+    route: 'night-amur',
+    kind: 'student',
+    name: 'Алина',
+    from: 'most60',
+    to: 'chkalovsk',
+    line: 'До Чкаловска. Там мастерская.',
+    thanks: 'Спасибо, эскизы не помялись.',
+    story: 'Алина доехала до мастерской в Чкаловске с папкой эскизов.',
+  },
+  {
+    id: 'chkalovsk-marina',
+    route: 'night-amur',
+    kind: 'musician',
+    name: 'Марина',
+    from: 'chkalovsk',
+    to: 'depot-left',
+    line: 'До автопарка. С виолончелью можно?',
+    thanks: 'Спасибо. Концерт был тёплый.',
+    story: 'Марина доехала до автопарка после концерта в Чкаловске.',
+  },
+  {
+    id: 'chkalovsk-pavel',
+    route: 'night-amur',
+    kind: 'worker',
+    name: 'Павел',
+    from: 'chkalovsk',
+    to: 'neftyaniki',
+    line: 'До Нефтяников. Домой, наконец.',
+    thanks: 'Спасибо, шеф.',
+    story: 'Павел доехал до Нефтяников после второй смены.',
+  },
+  {
+    id: 'neftyaniki-ira',
+    route: 'night-amur',
+    kind: 'babushka',
+    name: 'Ираида Петровна',
+    from: 'neftyaniki',
+    to: 'depot-left',
+    line: 'До автопарка. Мне там передачку отдать.',
+    thanks: 'Спасибо, сынок. Успела.',
+    story: 'Ираида Петровна доехала до автопарка и передала тёплый термос.',
+  },
+  {
+    id: 'neftyaniki-tolya',
+    route: 'night-amur',
+    kind: 'worker',
+    name: 'Толя',
+    from: 'neftyaniki',
+    to: 'depot-left',
+    line: 'До автопарка. Инструмент в ящике.',
+    thanks: 'Спасибо. Завтра снова в рейс.',
+    story: 'Толя доехал до автопарка с ящиком инструментов.',
   },
 ];
 
@@ -225,9 +437,14 @@ export function buildRoster(route: RouteDef, seed: number): Passenger[][] {
   const queues: Passenger[][] = route.stops.map(() => []);
 
   route.stops.forEach((stop: StopDef, from) => {
-    for (const id of stop.cast) {
-      const def = CAST.find((c) => c.id === id);
-      if (!def) throw new Error(`Не найден пассажир ${id}`);
+    // Пул именных шире, чем посадка за рейс: каждый вечер — новые лица,
+    // а дневник пассажиров наполняется постепенно.
+    const pool = stop.cast
+      .map((id) => CAST.find((c) => c.id === id))
+      .filter((def): def is CastDef => def !== undefined && def.from === stop.id);
+    const wanted = Math.min(stop.castCount ?? pool.length, pool.length);
+    const picked = shuffle(pool, rng).slice(0, wanted);
+    for (const def of picked) {
       queues[from].push(castPassenger(def, stopIndex));
     }
 
@@ -260,4 +477,9 @@ export function buildRoster(route: RouteDef, seed: number): Passenger[][] {
 
 export function rosterTotal(queues: Passenger[][]): number {
   return queues.reduce((sum, queue) => sum + queue.length, 0);
+}
+
+/** Кто встречается на конкретном маршруте: для дневника и прогресса. */
+export function castForRoute(routeId: string): CastDef[] {
+  return CAST.filter((person) => (person.route ?? 'evening-347') === routeId);
 }

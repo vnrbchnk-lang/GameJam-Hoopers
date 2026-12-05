@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameModel } from './model';
-import { ROUTE, districtAt, totalWaiting } from './route';
+import { NIGHT_ROUTE, ROUTE, districtAt, totalWaiting } from './route';
+import { weatherForSeed } from './weather';
 import { buildRoster } from './passengers';
 import { SIDE_EVENTS } from './events';
 import type { Passenger } from './types';
@@ -54,7 +55,8 @@ describe('route', () => {
     expect(names(a)).toBe(names(b));
     expect(names(a)).not.toBe(names(c));
     expect(a.flat()).toHaveLength(24);
-    expect(a[0].map((p) => p.name)).toContain('Нина Петровна');
+    expect(a[0].filter((p) => p.named)).toHaveLength(2);
+    expect(a[0].every((p) => p.named ? p.from === 0 : true)).toBe(true);
     expect(a.flat().every((p) => p.to > p.from)).toBe(true);
   });
 
@@ -62,6 +64,20 @@ describe('route', () => {
     expect(districtAt(0).id).toBe('center');
     expect(districtAt(70_000).id).toBe('bridge');
     expect(districtAt(110_000).id).toBe('left');
+  });
+
+  it('ночной маршрут — полноценный второй вечер', () => {
+    expect(NIGHT_ROUTE.stops).toHaveLength(6);
+    expect(NIGHT_ROUTE.districts).toHaveLength(3);
+    expect(NIGHT_ROUTE.stops[0].name).toBe('Амур');
+    expect(NIGHT_ROUTE.stops.at(-1)?.name).toBe('Автопарк');
+    expect(NIGHT_ROUTE.sideRequests).toHaveLength(1);
+    expect(NIGHT_ROUTE.landmarks.length).toBeGreaterThan(2);
+    const total = NIGHT_ROUTE.stops.reduce(
+      (sum, stop) => sum + (stop.castCount ?? stop.cast.length) + stop.extra,
+      0,
+    );
+    expect(total).toBe(24);
   });
 });
 
@@ -95,7 +111,7 @@ describe('game model', () => {
     expect(m.state.onboard).toBeLessThanOrEqual(ROUTE.capacity);
     expect(m.state.onboard).toBeGreaterThan(0);
     expect(m.state.onboardList).toHaveLength(m.state.onboard);
-    expect(m.state.onboardList[0].name).toBe('Нина Петровна');
+    expect(m.state.onboardList.some((p) => p.named)).toBe(true);
     expect(m.state.queues[0]).toHaveLength(0);
     expect(m.state.nextStop).toBe(1);
   });
@@ -653,5 +669,68 @@ describe('plural', () => {
     expect(plural(5, ['пассажир', 'пассажира', 'пассажиров'])).toBe('пассажиров');
     expect(plural(21, ['пассажир', 'пассажира', 'пассажиров'])).toBe('пассажир');
     expect(plural(11, ['пассажир', 'пассажира', 'пассажиров'])).toBe('пассажиров');
+  });
+});
+
+describe('погода и просьбы', () => {
+  it('выбирает погоду детерминированно и принимает её в модель', () => {
+    expect(weatherForSeed(347)).toBe(weatherForSeed(347));
+    const m = new GameModel(ROUTE, 42, { weather: 'ice' });
+    expect(m.state.weather).toBe('ice');
+    expect(m.weatherLabel()).toContain('гололёд');
+  });
+
+  it('поднимает просьбу на ночном рынке и платит чаевые', () => {
+    const m = new GameModel(NIGHT_ROUTE, 42, { events: false });
+    m.start();
+    m.state.onboardList = [person({ id: 'market-guest', name: 'Рынок', from: 0, to: 4 })];
+    m.state.onboard = 1;
+    m.state.z = 106_000;
+    m.state.speed = 40;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.sideRequest?.id).toBe('market');
+    m.state.z = 110_000;
+    m.state.speed = 10;
+    m.state.lane = 2;
+    m.state.laneFloat = 2;
+    m.state.laneTarget = 2;
+    m.update(1 / 60, { lane: 0, brake: true });
+    expect(m.state.sideRequest?.status).toBe('done');
+    expect(m.state.requestsServed).toBe(1);
+    expect(m.state.money).toBeGreaterThanOrEqual(70);
+  });
+});
+
+describe('последствия событий', () => {
+  it('ставит флаг выбора и открывает позднюю цепочку', () => {
+    const m = model();
+    m.state.eventPlan = ['candy', 'nina-kiosk'];
+    m.state.onboardList = [
+      person({ id: 'chain', name: 'Цепочка', from: 0, to: 3 }),
+      person({ id: 'chain-2', name: 'Второй', from: 0, to: 4 }),
+    ];
+    m.state.onboard = 2;
+    m.state.z = 20_000;
+    m.state.speed = 40;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.pendingEvent?.defId).toBe('candy');
+    m.resolveEvent(0);
+    expect(m.state.flags).toContain('nina_friend');
+
+    m.state.z = 119_000;
+    m.state.speed = 40;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.pendingEvent?.defId).toBe('nina-kiosk');
+  });
+
+  it('не запускает событие, если репутация ниже порога', () => {
+    const m = model();
+    m.state.eventPlan = ['regulars'];
+    m.state.reputation = 20;
+    m.state.z = 44_000;
+    m.state.speed = 40;
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.pendingEvent).toBeNull();
+    expect(m.state.doneEvents).toContain('regulars');
   });
 });

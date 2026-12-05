@@ -1,4 +1,4 @@
-import type { GameState } from '../game/types';
+import type { GameState, LandmarkDef, RouteDef } from '../game/types';
 import { districtAt, ROUTE } from '../game/route';
 import { clamp } from '../utils/math';
 import { CanvasView } from './view';
@@ -19,6 +19,7 @@ import {
 import {
   drawRoad,
   drawSnowBank,
+  drawStopApproach,
   laneCenter,
   setRoadLayout,
   LANE_H,
@@ -33,6 +34,7 @@ import { drawSidewalkProps } from './props';
 import { drawEventProp } from './events';
 import { drawTrafficCrossings, drawTrafficSignals } from './lights';
 import { eventById } from '../game/events';
+import { WEATHER } from '../game/weather';
 
 /**
  * Боковая сцена первого релиза: маршрутка слева, три полосы уходят
@@ -73,13 +75,16 @@ export class Scene {
     };
   }
 
-  bridgeMix(z: number): number {
-    const a = clamp((z - 62_000) / 9_000, 0, 1);
-    const b = clamp((z - 99_000) / 10_000, 0, 1);
+  bridgeMix(z: number, route: RouteDef = ROUTE): number {
+    const bridge = route.districts.find((district) => district.id === 'bridge');
+    if (!bridge) return 0;
+    const fade = Math.max(4000, Math.min(10_000, (bridge.to - bridge.from) * 0.42));
+    const a = clamp((z - (bridge.from - fade * 0.66)) / fade, 0, 1);
+    const b = clamp((z - (bridge.to - fade * 0.55)) / fade, 0, 1);
     return a * (1 - b);
   }
 
-  renderMenu(dt: number, state: GameState): void {
+  renderMenu(dt: number, state: GameState, route: RouteDef = ROUTE): void {
     this.menuTick += dt;
     this.time += dt;
     const { ctx, w, h } = this.view;
@@ -88,7 +93,7 @@ export class Scene {
     this.view.begin();
     this.snow.update(dt, 0);
 
-    this.drawBackdrop(ctx, w, state, 'center', 0, 12_000, true);
+    this.drawBackdrop(ctx, w, state, 'center', 0, 12_000, true, route);
 
     const playerX = this.playerX();
     const menuState = {
@@ -117,7 +122,7 @@ export class Scene {
       ctx,
       w,
       playerX,
-      stop: ROUTE.stops[0],
+      stop: route.stops[0],
       index: 0,
       x: stopX,
       state: fake,
@@ -130,7 +135,7 @@ export class Scene {
       ctx,
       w,
       playerX,
-      stop: ROUTE.stops[0],
+      stop: route.stops[0],
       index: 0,
       x: stopX,
       state: fake,
@@ -140,7 +145,7 @@ export class Scene {
       scale: S,
     });
 
-    drawSidewalkProps(ctx, w, 12_000, playerX, menuState, PALETTES.center, this.time, h - 2 * S, S);
+    drawSidewalkProps(ctx, w, 12_000, playerX, menuState, PALETTES.center, this.time, h - 2 * S, S, route);
     drawSidewalkWalkers(ctx, w, 12_000, this.time, h - 2 * S + 1 * S, S, PALETTES.center);
 
     const vx = w * 0.6;
@@ -167,18 +172,19 @@ export class Scene {
     this.snow.draw(ctx, w, h, PALETTES.center, true);
   }
 
-  renderGame(state: GameState, dt: number): void {
+  renderGame(state: GameState, dt: number, route: RouteDef = ROUTE): void {
     this.time += dt;
     const { ctx, w, h } = this.view;
     setRoadLayout(w, h);
     const S = WORLD_SCALE;
     this.view.begin();
-    this.snow.update(dt, state.speed);
+    const weather = WEATHER[state.weather];
+    this.snow.update(dt, state.speed, weather.wind);
     this.effects.update(dt);
 
     const district = districtAt(state.z).id;
     const pal = PALETTES[district];
-    const bridge = this.bridgeMix(state.z);
+    const bridge = this.bridgeMix(state.z, route);
     const playerX = this.playerX();
 
     ctx.save();
@@ -187,8 +193,8 @@ export class Scene {
       ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
     }
 
-    this.drawBackdrop(ctx, w, state, district, bridge, state.z, false);
-    this.drawLandmarks(ctx, state, playerX);
+    this.drawBackdrop(ctx, w, state, district, bridge, state.z, false, route);
+    this.drawLandmarks(ctx, state, playerX, route);
     if (bridge > 0.01) this.drawRiverBand(ctx, w, state.z, pal, bridge);
     drawRoad({
       ctx,
@@ -204,6 +210,21 @@ export class Scene {
     this.drawHeadlight(state, playerX);
     if (state.sideRequest) this.drawSidePocket(ctx, state.sideRequest.z, state.z, playerX);
 
+    // Подсказка торможения у следующей остановки.
+    const targetStop = route.stops[state.nextStop];
+    if (targetStop && !state.served[state.nextStop] && !state.missed[state.nextStop]) {
+      const dist = targetStop.at - state.z;
+      drawStopApproach(
+        ctx,
+        playerX + dist * S,
+        dist,
+        state.speed,
+        state.laneFloat,
+        w,
+        S,
+      );
+    }
+
     // Дорожные события рейса: только те, что попали в план, и ещё не пройдены.
     for (const id of state.eventPlan) {
       const def = eventById(id);
@@ -214,8 +235,8 @@ export class Scene {
     }
 
     // Жёлтые карманы остановок — под машинами.
-    for (let i = 0; i < ROUTE.stops.length; i += 1) {
-      const stop = ROUTE.stops[i];
+    for (let i = 0; i < route.stops.length; i += 1) {
+      const stop = route.stops[i];
       const x = playerX + (stop.at - state.z) * S;
       if (x < -500 * S || x > w + 500 * S) continue;
       drawStopBay(ctx, x, state, i, pal, this.time, S);
@@ -274,7 +295,7 @@ export class Scene {
     drawTrafficSignals(ctx, state.trafficLights, state.z, playerX, w, this.time, S);
 
     // Тротуар: ларьки, деревья, урны и прохожие.
-    drawSidewalkProps(ctx, w, state.z, playerX, state, pal, this.time, h - 2 * S, S);
+    drawSidewalkProps(ctx, w, state.z, playerX, state, pal, this.time, h - 2 * S, S, route);
     drawSidewalkWalkers(ctx, w, state.z, this.time, h - 2 * S + 1 * S, S, pal);
 
     // Ларёк по просьбе пассажира — поверх тротуара.
@@ -283,8 +304,8 @@ export class Scene {
     }
 
     // Остановки: навес и табличка на ближнем тротуаре.
-    for (let i = 0; i < ROUTE.stops.length; i += 1) {
-      const stop = ROUTE.stops[i];
+    for (let i = 0; i < route.stops.length; i += 1) {
+      const stop = route.stops[i];
       const x = playerX + (stop.at - state.z) * S;
       if (x < -500 * S || x > w + 500 * S) continue;
       drawStopBack({
@@ -302,8 +323,8 @@ export class Scene {
       });
     }
     // Пассажиры поверх машин.
-    for (let i = 0; i < ROUTE.stops.length; i += 1) {
-      const stop = ROUTE.stops[i];
+    for (let i = 0; i < route.stops.length; i += 1) {
+      const stop = route.stops[i];
       const x = playerX + (stop.at - state.z) * S;
       if (x < -500 * S || x > w + 500 * S) continue;
       drawStopPeople({
@@ -329,9 +350,17 @@ export class Scene {
     drawSnowBank(ctx, w, state.z, SIDEWALK_TOP + 14 * S, pal);
     drawSnowBank(ctx, w, state.z * 1.2, ROAD_BOTTOM + 2 * S, pal);
 
+    if (weather.fog > 0) {
+      const fog = ctx.createLinearGradient(0, ROAD_TOP - 90 * S, 0, h);
+      fog.addColorStop(0, 'rgba(215,228,235,0)');
+      fog.addColorStop(0.55, `rgba(215,228,235,${weather.fog * 0.5})`);
+      fog.addColorStop(1, `rgba(215,228,235,${weather.fog * 0.18})`);
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, ROAD_TOP - 90 * S, w, h - ROAD_TOP + 90 * S);
+    }
     this.effects.draw(ctx);
     drawSpeedLines(ctx, w, state.speed, this.time, pal);
-    this.snow.draw(ctx, w, h, pal);
+    this.snow.draw(ctx, w, h, pal, false, weather.snow);
 
     if (state.flash > 0) {
       ctx.fillStyle = `rgba(227,84,60,${state.flash * 0.22})`;
@@ -354,6 +383,7 @@ export class Scene {
     bridge: number,
     scroll: number,
     menu: boolean,
+    route: RouteDef,
   ): void {
     const S = WORLD_SCALE;
     const virtualW = w / S;
@@ -362,7 +392,7 @@ export class Scene {
     ctx.translate(0, offsetY);
     ctx.scale(S, S);
     if (menu) {
-      drawMenuCity(ctx, virtualW, this.menuTick);
+      drawMenuCity(ctx, virtualW, this.menuTick, route.id);
     } else {
       drawSky(ctx, virtualW, 900, district, bridge, this.time);
       drawFarCity(ctx, virtualW, scroll, district, bridge, this.time);
@@ -397,62 +427,61 @@ export class Scene {
     ctx: CanvasRenderingContext2D,
     state: GameState,
     playerX: number,
+    route: RouteDef,
   ): void {
     const S = WORLD_SCALE;
-    // Драмтеатр в начале.
-    {
-      const dz = 14_000 - state.z;
-      const x = playerX + dz * S - 380 * S;
-      if (Math.abs(dz) < 6000) {
-        ctx.save();
-        ctx.globalAlpha = clamp(1 - Math.abs(dz) / 6000, 0, 1);
-        drawTheater(ctx, x, ROAD_TOP + 4 * S, 760 * S, 420 * S, PALETTES.center, 7);
-        ctx.restore();
+    for (const def of route.landmarks) {
+      const dz = def.at - state.z;
+      const range = def.kind === 'sign' ? 3200 : def.kind === 'depot' ? 5200 : 6800;
+      if (Math.abs(dz) >= range) continue;
+      const factor = def.kind === 'theater' || def.kind === 'depot' ? 1 : 0.9;
+      const x = playerX + dz * factor * S + (def.offset ?? 0) * S;
+      const pal = PALETTES[districtAt(def.at, route).id];
+      const scale = def.scale ?? 1;
+      ctx.save();
+      ctx.globalAlpha = clamp(1 - Math.abs(dz) / range, 0, 1);
+      if (def.kind === 'theater') {
+        drawTheater(ctx, x, ROAD_TOP + 4 * S, 760 * S * scale, 420 * S * scale, pal, 7);
+      } else if (def.kind === 'factory') {
+        drawFactory(ctx, x, ROAD_TOP + 4 * S, 700 * S * scale, 430 * S * scale, pal, 11);
+      } else if (def.kind === 'depot') {
+        drawDepot(ctx, x, ROAD_TOP + 4 * S, this.time, S * scale);
+      } else {
+        this.drawBillboard(ctx, def, x, pal, S, route);
       }
+      ctx.restore();
     }
-    // Завод на Левом берегу.
-    {
-      const dz = 121_000 - state.z;
-      const x = playerX + dz * 0.9 * S - 330 * S;
-      if (Math.abs(dz) < 7000) {
-        ctx.save();
-        ctx.globalAlpha = clamp(1 - Math.abs(dz) / 7000, 0, 1);
-        drawFactory(ctx, x, ROAD_TOP + 4 * S, 700 * S, 430 * S, PALETTES.left, 11);
-        ctx.restore();
-      }
-    }
-    // Автопарк на конечной.
-    {
-      const dz = 146_000 - state.z;
-      const x = playerX + dz * S - 350 * S;
-      if (Math.abs(dz) < 5000) {
-        drawDepot(ctx, x, ROAD_TOP + 4 * S, this.time, S);
-      }
-    }
-    // Плакат «ОМСК» на въезде.
-    {
-      const dz = 7_000 - state.z;
-      const x = playerX + dz * 0.9 * S - 180 * S;
-      if (Math.abs(dz) < 3000) {
-        ctx.save();
-        ctx.translate(x, ROAD_TOP - 118 * S);
-        ctx.rotate(-0.02);
-        ctx.fillStyle = '#f5c451';
-        ctx.fillRect(0, 0, 240 * S, 92 * S);
-        ctx.fillStyle = '#0d131a';
-        ctx.font = `900 ${Math.max(8, 26 * S)}px Unbounded, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('ОМСК', 120 * S, 38 * S);
-        ctx.font = `700 ${Math.max(5, 10 * S)}px Onest, sans-serif`;
-        ctx.fillText('ГОРОД ТРУДОВОЙ ДОБЛЕСТИ', 120 * S, 58 * S);
-        ctx.font = `900 ${Math.max(6, 15 * S)}px Unbounded, sans-serif`;
-        ctx.fillText('347', 120 * S, 78 * S);
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-        ctx.lineWidth = Math.max(1, 2 * S);
-        ctx.strokeRect(8 * S, 8 * S, 224 * S, 76 * S);
-        ctx.restore();
-      }
-    }
+  }
+
+  private drawBillboard(
+    ctx: CanvasRenderingContext2D,
+    def: LandmarkDef,
+    x: number,
+    pal: Palette,
+    S: number,
+    route: RouteDef,
+  ): void {
+    const title = def.title ?? 'ОМСК';
+    const subtitle = def.subtitle ?? 'ГОРОД ТРУДОВОЙ ДОБЛЕСТИ';
+    const scale = def.scale ?? 1;
+    ctx.save();
+    ctx.translate(x, ROAD_TOP - 118 * S);
+    ctx.rotate(-0.02);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = pal.lamp;
+    ctx.fillRect(0, 0, 240 * S, 92 * S);
+    ctx.fillStyle = '#0d131a';
+    ctx.font = `900 ${Math.max(8, 26 * S)}px Unbounded, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(title, 120 * S, 38 * S);
+    ctx.font = `700 ${Math.max(5, 10 * S)}px Onest, sans-serif`;
+    ctx.fillText(subtitle, 120 * S, 58 * S);
+    ctx.font = `900 ${Math.max(6, 15 * S)}px Unbounded, sans-serif`;
+    ctx.fillText(route.id === 'night-amur' ? 'НОЧНОЙ' : '347', 120 * S, 78 * S);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = Math.max(1, 2 * S);
+    ctx.strokeRect(8 * S, 8 * S, 224 * S, 76 * S);
+    ctx.restore();
   }
 
   private drawRiverBand(
@@ -578,7 +607,7 @@ export class Scene {
     ctx.font = `900 ${Math.max(7, h * 0.12)}px Unbounded, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('ЛАРЁК', x, top + h * 0.78);
+    ctx.fillText(request.id === 'market' ? 'РЫНОК' : 'ЛАРЁК', x, top + h * 0.78);
     if (request.status === 'announced') {
       ctx.fillStyle = 'rgba(245,196,81,0.92)';
       ctx.font = `800 ${Math.max(7, h * 0.1)}px Onest, sans-serif`;

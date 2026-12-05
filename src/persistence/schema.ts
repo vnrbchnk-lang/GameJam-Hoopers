@@ -6,9 +6,10 @@
  * и добавляет миграцию в `save.ts`. Читатель обязан пережить битые данные.
  */
 
-export const SAVE_VERSION = 5;
-export const SAVE_KEY = 'omsk347.save.v5';
+export const SAVE_VERSION = 6;
+export const SAVE_KEY = 'omsk347.save.v6';
 export const LEGACY_KEYS = [
+  'omsk347.save.v5',
   'omsk347.save.v4',
   'omsk347.save.v3',
   'omsk347.save.v2',
@@ -37,6 +38,16 @@ export interface RunRecord {
   date: number;
   /** Seed рейса: кнопка ↻ повторяет тот же вечер. */
   seed: number;
+  /** Какой вечер играли: у каждого маршрута свой архив. */
+  routeId: string;
+  /** Заголовок и подзаголовок газеты — для подшивки. */
+  headline: string;
+  sub: string;
+  weather: string;
+  /** Три истории пассажиров с этого рейса. */
+  people: { name: string; story: string }[];
+  /** Решения в событиях — чтобы открыть старый выпуск. */
+  decisions: string[];
 }
 
 export interface SaveData {
@@ -52,6 +63,10 @@ export interface SaveData {
   recentEvents: string[];
   /** Пять лучших рейсов: очки, звёзды, пассажиры и seed. */
   records: RunRecord[];
+  /** Кого уже довёз: дневник пассажиров. */
+  metPassengers: string[];
+  /** Последний выбранный вечер. */
+  lastRoute: string;
   settings: Settings;
 }
 
@@ -66,6 +81,8 @@ const DEFAULTS: SaveData = {
   installed: false,
   recentEvents: [],
   records: [],
+  metPassengers: [],
+  lastRoute: 'evening-347',
   settings: { music: true, sfx: true, calm: false, eventTimer: true },
 };
 
@@ -74,6 +91,8 @@ export function freshSave(): SaveData {
     ...DEFAULTS,
     recentEvents: [],
     records: [],
+    metPassengers: [],
+    lastRoute: DEFAULTS.lastRoute,
     settings: { ...DEFAULTS.settings },
   };
 }
@@ -100,6 +119,21 @@ function parseRecords(value: unknown): RunRecord[] {
       condition: Math.round(clampNumber(record.condition, 0, 100, 0)),
       date: Math.round(clampNumber(record.date, 0, 9_999_999_999_999, 0)),
       seed: Math.round(clampNumber(record.seed, 0, 0xffff_ffff, 0)) >>> 0,
+      routeId: typeof record.routeId === 'string' ? record.routeId.slice(0, 40) : 'evening-347',
+      headline: typeof record.headline === 'string' ? record.headline.slice(0, 120) : '',
+      sub: typeof record.sub === 'string' ? record.sub.slice(0, 220) : '',
+      weather: typeof record.weather === 'string' ? record.weather.slice(0, 40) : '',
+      people: Array.isArray(record.people)
+        ? record.people
+            .filter((person): person is { name: string; story: string } =>
+              Boolean(person) && typeof person.name === 'string' && typeof person.story === 'string',
+            )
+            .slice(0, 3)
+            .map((person) => ({ name: person.name.slice(0, 80), story: person.story.slice(0, 220) }))
+        : [],
+      decisions: Array.isArray(record.decisions)
+        ? record.decisions.filter((line): line is string => typeof line === 'string').slice(0, 5)
+        : [],
     });
   }
   return rows
@@ -118,6 +152,9 @@ export function parseSave(value: unknown): SaveData {
   const recent = Array.isArray(parsed.recentEvents)
     ? parsed.recentEvents.filter((id): id is string => typeof id === 'string').slice(-12)
     : [];
+  const met = Array.isArray(parsed.metPassengers)
+    ? parsed.metPassengers.filter((id): id is string => typeof id === 'string').slice(-80)
+    : [];
   return {
     ...freshSave(),
     version: SAVE_VERSION,
@@ -130,6 +167,8 @@ export function parseSave(value: unknown): SaveData {
     installed: Boolean(parsed.installed),
     recentEvents: [...new Set(recent)],
     records: parseRecords(parsed.records),
+    metPassengers: [...new Set(met)],
+    lastRoute: typeof parsed.lastRoute === 'string' ? parsed.lastRoute.slice(0, 40) : DEFAULTS.lastRoute,
     settings: {
       music: parsed.settings?.music !== false,
       sfx: parsed.settings?.sfx !== false,

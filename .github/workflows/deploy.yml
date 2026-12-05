@@ -26,16 +26,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Web build artifact
+      - run: npm run build:pages
+      - name: Single-file artifact
         uses: actions/upload-artifact@v4
         with:
-          name: omsk-347-web
+          name: omsk-347-single-file
           path: dist/index.html
           retention-days: 14
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: dist-pages
 
   deploy:
     needs: build

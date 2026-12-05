@@ -36,3 +36,25 @@ describe('план событий рейса', () => {
     expect(plan).toHaveLength(5);
   });
 });
+
+describe('маршруты и последствия', () => {
+  it('ночной маршрут не берёт события, закреплённые за вечерним', () => {
+    for (let seed = 0; seed < 40; seed += 1) {
+      const plan = planEvents(seed, [], undefined, 'night-amur');
+      expect(plan).toHaveLength(5);
+      expect(plan).not.toContain('gates');
+      expect(plan).not.toContain('tire');
+      for (const id of plan) {
+        const def = eventById(id)!;
+        expect(def.route === undefined || def.route === 'night-amur').toBe(true);
+      }
+    }
+  });
+
+  it('цепочка и репутация описаны данными, а не хардкодом', () => {
+    expect(eventById('nina-kiosk')?.requiresFlags).toEqual(['nina_friend']);
+    expect(eventById('regulars')?.minReputation).toBe(70);
+    expect(eventById('inspector')?.maxReputation).toBe(35);
+    expect(eventById('taxi-block')?.requiresFlags).toEqual(['taxi_race']);
+  });
+});
