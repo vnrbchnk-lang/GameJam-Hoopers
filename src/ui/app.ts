@@ -2,19 +2,7 @@ import { AudioEngine, type MusicId } from '../audio/audio';
 import { GameModel } from '../game/model';
 import { Input } from '../game/input';
 import { ROUTE, districtAt } from '../game/route';
-import type { GameEvent, GameState, RunOptions, RunResult } from '../game/types';
-import {
-  buyUpgrade,
-  completeRun,
-  createShift,
-  nextRunLabel,
-  nextRunOptions,
-  nextRunSeed,
-  shiftTotals,
-  type EndingId,
-  type ShiftState,
-  type UpgradeId,
-} from '../game/shift';
+import type { GameEvent, GameState, RunOptions } from '../game/types';
 import { Scene } from '../render/scene';
 import { clamp, pad2, plural } from '../utils/math';
 import { loadSave, requestPersistentStorage, resetSave, writeSave } from '../persistence/save';
@@ -26,7 +14,6 @@ import { Hud } from './components/hud';
 import { Tutorial } from './components/tutorial';
 import { EventCard } from './components/eventCard';
 import { renderSalon } from './components/salon';
-import { renderGarage, type GarageElements } from './screens/garage';
 import { buildResultView, paintResult, type ResultElements } from './screens/result';
 import {
   enterFullscreen,
@@ -38,10 +25,10 @@ import {
 import { InstallManager } from './platform/install';
 import { buzz as hapticBuzz } from './platform/haptics';
 
-type ScreenName = 'loading' | 'menu' | 'game' | 'garage' | 'result';
-type RunMode = 'shift' | 'daily' | 'quick';
+type ScreenName = 'loading' | 'menu' | 'game' | 'result';
 
-const TOTAL_RUNS = 3;
+/** Сколько последних событий помнить, чтобы новый рейс не повторял их. */
+const RECENT_EVENTS = 8;
 
 export class App {
   private scene: Scene;
@@ -50,8 +37,6 @@ export class App {
   private audio = new AudioEngine();
   private save: SaveData;
   private screen: ScreenName = 'loading';
-  private mode: RunMode = 'quick';
-  private shift: ShiftState | null = null;
   private quitRequested = false;
   private paused = false;
   private uiPaused = false;
@@ -59,7 +44,7 @@ export class App {
   private resultShown = false;
   private lastFrame = performance.now();
   private runSeed = 0;
-  private dailyRun = false;
+  private brakeSoundAt = -10;
 
   private screens: Record<ScreenName, HTMLElement>;
   private feedback: Feedback;
@@ -67,7 +52,6 @@ export class App {
   private tutorial: Tutorial;
   private eventCard: EventCard;
   private install: InstallManager;
-  private garageEls: GarageElements;
   private resultEls: ResultElements & { share: HTMLElement };
 
   constructor() {
@@ -85,7 +69,6 @@ export class App {
       loading: el('screen-loading'),
       menu: el('screen-menu'),
       game: el('screen-game'),
-      garage: el('screen-garage'),
       result: el('screen-result'),
     };
 
@@ -110,16 +93,6 @@ export class App {
       },
     });
 
-    this.garageEls = {
-      title: el('garage-title'),
-      meta: el('garage-meta'),
-      alert: el('garage-alert'),
-      money: el('garage-money'),
-      condition: el('garage-condition'),
-      reputation: el('garage-reputation'),
-      upgrades: el('garage-upgrades'),
-      preview: el('garage-preview'),
-    };
     this.resultEls = {
       kicker: el('result-kicker'),
       headline: el('result-headline'),
@@ -181,7 +154,6 @@ export class App {
     this.showScreen('menu');
     this.audio.setMode('menu');
     this.updateSaveUi();
-    this.updateDailyLabel();
     // Разблокируем звук при первом осознанном действии.
     const unlock = (): void => {
       void this.audio.unlock();
@@ -194,17 +166,13 @@ export class App {
   }
 
   private bindUi(): void {
-    el('btn-start').addEventListener('click', () => void this.startRun('shift'));
-    el('btn-daily').addEventListener('click', () => void this.startRun('daily'));
-    el('btn-quick').addEventListener('click', () => void this.startRun('quick'));
-    el('btn-drive').addEventListener('click', () => this.startNextShiftRun());
+    el('btn-start').addEventListener('click', () => void this.startRun());
     el('btn-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-settings').addEventListener('click', () => this.openModal('modal-settings'));
     el('btn-about').addEventListener('click', () => this.openModal('modal-about'));
     el('btn-reset').addEventListener('click', () => {
-      if (!window.confirm('Сбросить рекорды, концовки и активную смену? Это нельзя отменить.')) return;
+      if (!window.confirm('Сбросить рекорды, настройки и память о событиях? Это нельзя отменить.')) return;
       this.save = resetSave();
-      this.shift = null;
       this.applySettings(false);
       this.updateSaveUi();
       const best = document.getElementById('menu-best');
@@ -216,13 +184,7 @@ export class App {
     el('btn-resume').addEventListener('click', () => this.togglePause(false));
     el('btn-pause-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-quit').addEventListener('click', () => this.quitRun());
-    el('btn-again').addEventListener('click', () => {
-      if (this.mode === 'shift' && (!this.shift || this.shift.ended)) {
-        void this.startRun('shift');
-      } else {
-        void this.startRun(this.mode);
-      }
-    });
+    el('btn-again').addEventListener('click', () => void this.startRun());
     el('btn-result-menu').addEventListener('click', () => this.goMenu());
     el('btn-share').addEventListener('click', () => void this.share());
     el('btn-fullscreen').addEventListener('click', () => void toggleFullscreen());
@@ -267,7 +229,6 @@ export class App {
       });
     });
 
-    // Экранные кнопки.
     const left = el('btn-left');
     const right = el('btn-right');
     const brake = el('btn-brake');
@@ -289,14 +250,10 @@ export class App {
       if (e.key === 'Enter' && !e.repeat) {
         if (this.screen === 'menu' && !this.anyModalOpen()) {
           e.preventDefault();
-          void this.startRun('quick');
+          void this.startRun();
         } else if (this.screen === 'result' && !this.anyModalOpen()) {
           e.preventDefault();
-          if (this.mode === 'shift') void this.startRun('shift');
-          else void this.startRun(this.mode);
-        } else if (this.screen === 'garage' && !this.anyModalOpen()) {
-          e.preventDefault();
-          this.startNextShiftRun();
+          void this.startRun();
         }
       }
       if (
@@ -368,7 +325,6 @@ export class App {
     node.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  /** Полноэкранный режим и, где можно, фиксация горизонтали. Только по жесту. */
   private refreshInstallUi(): void {
     const chip = document.getElementById('btn-install');
     const settings = document.getElementById('btn-install-settings');
@@ -415,23 +371,12 @@ export class App {
   }
 
   private updateSaveUi(): void {
-    const active = this.save.activeShift;
-    const resumable = Boolean(active && !active.ended && active.run < TOTAL_RUNS);
-    const label = document.querySelector<HTMLElement>('#btn-start span');
-    if (label) label.textContent = resumable ? 'Продолжить смену' : 'Начать смену';
     const best = document.getElementById('menu-best');
     if (!best) return;
-    const activeBit = resumable && active ? ` · смена ${active.run + 1}/3` : '';
-    if (this.save.bestShiftScore > 0) {
-      best.innerHTML =
-        `лучшая смена: <b>${this.save.bestShiftScore.toLocaleString('ru-RU')}</b>` +
-        ` · концовки ${this.save.endings.length}/4${activeBit}`;
-      return;
-    }
     best.innerHTML =
       this.save.bestScore > 0
-        ? `рекорд: <b>${this.save.bestScore.toLocaleString('ru-RU')}</b> · ${'★'.repeat(this.save.bestStars)}${'☆'.repeat(3 - this.save.bestStars)}${activeBit}`
-        : `рекорд: —${activeBit}`;
+        ? `рекорд: <b>${this.save.bestScore.toLocaleString('ru-RU')}</b> · ${'★'.repeat(this.save.bestStars)}${'☆'.repeat(3 - this.save.bestStars)}`
+        : 'рекорд: —';
   }
 
   private toggleSound(): void {
@@ -478,54 +423,18 @@ export class App {
     if (name === 'menu') this.updateSaveUi();
   }
 
-  private async startRun(mode: RunMode = 'quick'): Promise<void> {
+  private async startRun(): Promise<void> {
     if (this.screen === 'loading') return;
     void enterFullscreen();
     this.closeAllModals();
     const urlSeed = Number(new URLSearchParams(window.location.search).get('seed')) || 0;
-    const dailySeed = this.dailySeed();
-    this.mode = mode;
-    this.dailyRun = mode === 'daily' && !urlSeed;
-
-    if (mode === 'shift') {
-      const active = this.save.activeShift;
-      const resumable = active && !active.ended && active.run < TOTAL_RUNS;
-      this.shift = resumable ? active : createShift(urlSeed || ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
-      this.launchRun(
-        nextRunSeed(this.shift),
-        this.withAccessibility(nextRunOptions(this.shift)),
-        nextRunLabel(this.shift),
-      );
-      return;
-    }
-
-    this.shift = null;
-    const seed = urlSeed || (mode === 'daily' ? dailySeed : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
-    this.launchRun(
-      seed,
-      this.withAccessibility({ events: true }),
-      mode === 'daily' ? 'Рейс дня' : 'Один рейс',
-    );
+    const seed = urlSeed || ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+    this.launchRun(seed);
   }
 
-  private startNextShiftRun(): void {
-    if (this.screen === 'loading' || !this.shift || this.shift.ended) return;
-    this.closeAllModals();
-    this.launchRun(
-      nextRunSeed(this.shift),
-      this.withAccessibility(nextRunOptions(this.shift)),
-      nextRunLabel(this.shift),
-    );
-  }
-
-  /** Режим доступности: без таймера выбора карточка ждёт игрока. */
-  private withAccessibility(options: RunOptions): RunOptions {
-    return this.save.settings.eventTimer ? options : { ...options, eventDecisionTime: 0 };
-  }
-
-  private launchRun(seed: number, options: RunOptions, label: string): void {
+  private launchRun(seed: number): void {
     this.runSeed = seed >>> 0;
-    this.model.reset(seed, options);
+    this.model.reset(this.runSeed, this.runOptions());
     this.model.start();
     this.scene.snow.reset();
     this.scene.effects.texts.length = 0;
@@ -545,40 +454,21 @@ export class App {
     this.audio.setDistrict('city');
     void this.audio.ensureMusic('bridge');
     void this.audio.ensureMusic('left');
-    void this.audio.ensureMusic('garage');
     void this.audio.unlock();
     this.audio.play('whoosh', { volume: 0.4 });
     this.hud.update(this.model.state, ROUTE, this.model.runDuration);
     this.feedback.location('ЛЮБИНСКИЙ ПРОСПЕКТ', 'исторический центр', 3.4);
-    if (this.mode === 'shift' && this.shift) {
-      this.feedback.toast(`Рейс ${this.shift.run + 1} из 3 · ${label}`, 'good');
-    } else if (this.dailyRun) {
-      this.feedback.toast('Рейс дня. У всех сегодня те же пассажиры и дорога.', 'good');
-    } else {
-      this.feedback.toast('Один рейс. Довезём всех.', 'good');
-    }
-    this.persistShift();
+    this.feedback.toast('Вечерний рейс. Довезём всех.', 'good');
     el<HTMLButtonElement>('btn-again').blur();
   }
 
-  /** Чекпоинт активной смены: старт рейса, автопарк, покупка. */
-  private persistShift(): void {
-    if (this.mode !== 'shift') return;
-    this.save.activeShift = this.shift && !this.shift.ended ? this.shift : null;
-    writeSave(this.save);
-    this.updateSaveUi();
-  }
-
-  private dailySeed(): number {
-    const d = new Date();
-    return Number(`${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`) >>> 0;
-  }
-
-  private updateDailyLabel(): void {
-    const label = document.getElementById('daily-date');
-    if (!label) return;
-    const d = new Date();
-    label.textContent = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}`;
+  private runOptions(): RunOptions {
+    const options: RunOptions = {
+      events: true,
+      avoidEvents: this.save.recentEvents,
+    };
+    if (!this.save.settings.eventTimer) options.eventDecisionTime = 0;
+    return options;
   }
 
   private quitRun(): void {
@@ -587,7 +477,7 @@ export class App {
     this.paused = false;
     this.quitRequested = true;
     this.model.state.phase = 'failed';
-    this.model.state.failure = 'Смена завершена досрочно';
+    this.model.state.failure = 'Рейс завершён досрочно';
     this.audio.setMode('result');
     this.audio.play('fail', { volume: 0.5 });
     this.showResult();
@@ -624,6 +514,10 @@ export class App {
     const state = this.model.state;
     if (this.screen === 'game') {
       if (!this.paused && !this.uiPaused) {
+        if (this.input.brake && state.speed > 12 && now - this.brakeSoundAt > 900) {
+          this.brakeSoundAt = now;
+          this.audio.play('brake', { volume: 0.22, rate: 0.92 + Math.random() * 0.12 });
+        }
         const events = this.model.update(dt, {
           lane: this.input.consumeLane(),
           brake: this.input.brake,
@@ -664,9 +558,14 @@ export class App {
       switch (ev.type) {
         case 'collision': {
           this.audio.play('crash', { volume: 0.9, pan: 0.1 });
+          this.playHorn(0.5, 0.15, 0.9);
           this.scene.effects.burst(px, py - 10, '#f5c451', 16);
           this.scene.effects.text(px, py - 80, '−10', '#ff7055', 30);
           this.feedback.toast('Авария! Состояние −10', 'bad');
+          break;
+        }
+        case 'honk': {
+          this.playHorn(ev.ahead ? 0.22 : 0.28, ev.ahead ? 0.35 : -0.4, ev.gap);
           break;
         }
         case 'pothole': {
@@ -820,6 +719,15 @@ export class App {
     }
   }
 
+  /** Гудок соседней машины: тише и глуше, если она далеко; слева или справа по сцене. */
+  private playHorn(baseVolume: number, pan: number, gap: number): void {
+    const near = clamp(1 - gap / 1600, 0.15, 1);
+    const volume = baseVolume * (0.55 + near * 0.65);
+    const rate = 0.94 + Math.random() * 0.12;
+    const id = Math.random() > 0.5 ? 'horn' : 'horn2';
+    this.audio.play(id, { volume, pan, rate });
+  }
+
   private resolveEventChoice(index: number): void {
     if (this.screen !== 'game' || this.paused) return;
     const pending = this.model.state.pendingEvent;
@@ -856,109 +764,32 @@ export class App {
     this.tutorial.updateTimers(dt, this.model.state);
   }
 
-  /** Автопарк между рейсами: ремонт, шины, термос и чистый салон. */
-  private showGarage(): void {
-    if (!this.shift || this.shift.ended) return;
-    this.renderGarage();
-    this.persistShift();
-    this.showScreen('garage');
-    this.screens.garage.scrollTop = 0;
-    this.audio.setMode('menu');
-    this.audio.setDistrict('garage');
-    this.audio.play('click', { volume: 0.35 });
-  }
-
-  private renderGarage(): void {
-    const shift = this.shift;
-    if (!shift) return;
-    renderGarage(this.garageEls, shift, TOTAL_RUNS - shift.run, (id) => this.buyGarage(id));
-  }
-
-  private buyGarage(id: UpgradeId): void {
-    if (!this.shift) return;
-    const next = buyUpgrade(this.shift, id);
-    if (!next) return;
-    this.shift = next;
-    this.persistShift();
-    this.audio.play('coin', { volume: 0.34, pan: 0.1 });
-    this.renderGarage();
-  }
-
   private showResult(): void {
     if (this.resultShown) return;
     this.resultShown = true;
     const res = this.model.getResult();
-    const isShift = this.mode === 'shift' && Boolean(this.shift);
-    let shiftEnding: EndingId | null = null;
-    let totals: ReturnType<typeof shiftTotals> | null = null;
-
-    if (isShift && this.shift) {
-      if (this.quitRequested) {
-        // «Завершить смену» в паузе закрывает весь вечер, а не один рейс.
-        this.shift = { ...this.shift, ended: true, ending: 'failed' };
-      } else {
-        this.shift = completeRun(this.shift, res);
-      }
-      if (!this.shift.ended) {
-        this.showGarage();
-        return;
-      }
-      shiftEnding = this.shift.ending ?? 'survivor';
-      totals = shiftTotals(this.shift);
-    }
-
     const prevBest = this.save.bestScore;
-    const prevShiftBest = this.save.bestShiftScore;
-    if (isShift && this.shift && totals && shiftEnding) {
-      this.save.activeShift = null;
-      this.save.shifts += 1;
-      if (shiftEnding !== 'failed') {
-        this.save.bestShiftScore = Math.max(this.save.bestShiftScore, totals.score);
-        this.save.bestShiftStars = Math.max(this.save.bestShiftStars, totals.stars);
-        this.save.completed = true;
-      }
-      if (!this.save.endings.includes(shiftEnding)) this.save.endings.push(shiftEnding);
-      this.save.runs += this.shift.run;
-      // Личный рекорд рейса тоже обновляем — по последнему рейсу.
-      if (res.win) {
-        this.save.bestScore = Math.max(this.save.bestScore, res.score);
-        this.save.bestStars = Math.max(this.save.bestStars, res.stars);
-        this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
-        this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
-      }
-    } else {
-      this.save.runs += 1;
-      if (res.win) {
-        this.save.completed = true;
-        this.save.bestScore = Math.max(this.save.bestScore, res.score);
-        this.save.bestStars = Math.max(this.save.bestStars, res.stars);
-        this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
-        this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
-      }
+    this.save.runs += 1;
+    if (res.win) {
+      this.save.wins += 1;
+      this.save.bestScore = Math.max(this.save.bestScore, res.score);
+      this.save.bestStars = Math.max(this.save.bestStars, res.stars);
+      this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
+      this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
     }
+    const plan = this.model.state.eventPlan;
+    this.save.recentEvents = [...new Set([...this.save.recentEvents, ...plan])].slice(-RECENT_EVENTS);
     writeSave(this.save);
     this.updateSaveUi();
 
-    const { view } = buildResultView({
-      res,
-      mode: this.mode,
-      dailyRun: this.dailyRun,
-      shift: isShift ? this.shift : null,
-      totals,
-      ending: shiftEnding,
-      prevBest,
-      prevShiftBest,
-    });
-    paintResult(this.resultEls, view);
+    paintResult(this.resultEls, buildResultView(res, prevBest));
     this.resultEls.share.textContent = 'Поделиться';
-    el('btn-again').textContent = this.mode === 'shift' ? 'Ещё смену' : 'Ещё рейс';
+    el('btn-again').textContent = 'Ещё рейс';
     this.showScreen('result');
     this.screens.result.scrollTop = 0;
     this.audio.setMode('result');
     this.audio.setDistrict('garage');
-    this.audio.play(res.win || (totals && shiftEnding !== 'failed') ? 'star' : 'fail', {
-      volume: 0.32,
-    });
+    this.audio.play(res.win ? 'star' : 'fail', { volume: 0.32 });
     window.setTimeout(() => {
       if (this.screen === 'result') el<HTMLButtonElement>('btn-again').focus({ preventScroll: true });
     }, 450);
@@ -967,25 +798,10 @@ export class App {
   private async share(): Promise<void> {
     const res = this.model.getResult();
     const canonical = 'https://vnrbchnk-lang.github.io/GameJam-Hoopers/';
-    const shareSeed = this.shift?.seed ?? this.runSeed;
     const seedUrl = window.location.protocol === 'file:'
-      ? `${canonical}?seed=${shareSeed}`
-      : `${window.location.origin}${window.location.pathname}?seed=${shareSeed}`;
-    let text = `«ОМСК 347» — ${res.win ? 'рейс закрыт' : 'рейс сорван'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск`;
-    if (this.mode === 'shift' && this.shift?.ended && this.shift.ending) {
-      const totals = shiftTotals(this.shift);
-      const meta = buildResultView({
-        res,
-        mode: 'shift',
-        dailyRun: false,
-        shift: this.shift,
-        totals,
-        ending: this.shift.ending,
-        prevBest: 0,
-        prevShiftBest: 0,
-      }).view;
-      text = `«ОМСК 347» — ${meta.headline}. ${totals.delivered} пассажиров за 3 рейса, ${totals.stars}★, ${totals.score} очков. #GameJam2026 #Омск`;
-    }
+      ? `${canonical}?seed=${this.runSeed}`
+      : `${window.location.origin}${window.location.pathname}?seed=${this.runSeed}`;
+    const text = `«ОМСК 347» — ${res.win ? 'рейс закрыт' : 'рейс сорван'}. ${res.delivered}/${res.totalWaiting} пассажиров, ${res.stars}★, ${res.score} очков. #GameJam2026 #Омск`;
     this.resultEls.share.textContent = 'Поделиться';
     if (navigator.share) {
       try {
@@ -1030,7 +846,6 @@ export class App {
     try {
       const imported = await readSaveFile(file);
       this.save = imported;
-      this.shift = null;
       writeSave(this.save);
       this.applySettings(false);
       this.updateSaveUi();
@@ -1044,7 +859,6 @@ export class App {
   private goMenu(): void {
     el('pause').classList.remove('is-open');
     this.paused = false;
-    this.shift = null;
     this.input.setEnabled(false);
     this.showScreen('menu');
     this.audio.setMode('menu');
@@ -1087,8 +901,7 @@ export class App {
     scene: Scene;
     app: App;
     readonly state: GameState;
-    readonly shift: ShiftState | null;
-    start: (mode?: RunMode) => Promise<void>;
+    start: () => Promise<void>;
     resolveEvent: (index: number) => void;
     result: () => void;
   } {
@@ -1100,10 +913,7 @@ export class App {
       get state() {
         return app.model.state;
       },
-      get shift() {
-        return app.shift;
-      },
-      start: (mode: RunMode = 'quick') => this.startRun(mode),
+      start: () => this.startRun(),
       resolveEvent: (index: number) => this.resolveEventChoice(index),
       result: () => this.showResult(),
     };

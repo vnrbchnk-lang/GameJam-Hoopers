@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENDING_IDS, SAVE_VERSION, freshSave, parseSave, validShift } from './schema';
+import { SAVE_VERSION, freshSave, parseSave } from './schema';
 
 describe('схема сохранения', () => {
   it('понимает мусор и возвращает безопасные значения по умолчанию', () => {
@@ -7,42 +7,37 @@ describe('схема сохранения', () => {
       const save = parseSave(junk);
       expect(save.version).toBe(SAVE_VERSION);
       expect(save.bestScore).toBe(0);
-      expect(save.endings).toEqual([]);
-      expect(save.activeShift).toBeNull();
+      expect(save.recentEvents).toEqual([]);
       expect(save.settings.music).toBe(true);
     }
   });
 
-  it('чистит и ограничивает числа, неизвестные концовки и улучшения', () => {
+  it('чистит и ограничивает числа, рекорды и список событий', () => {
     const save = parseSave({
       bestScore: -10,
       bestStars: 99,
       bestDelivered: Number.NaN,
+      bestMoney: 500.7,
       runs: 2.9,
-      endings: ['legend', 'nonsense', 'legend', 7],
+      wins: 1.8,
+      recentEvents: ['tram', 'tram', 7, 'taxi'],
       settings: { music: false },
-      activeShift: {
-        seed: 11,
-        money: -5,
-        condition: 500,
-        reputation: -2,
-        upgrades: ['tires', 'hack', 'tires'],
-        results: [{ win: true }, null, { win: false, delivered: 3, money: 10, score: 50 }],
-        ended: false,
-      },
     });
     expect(save.bestScore).toBe(0);
     expect(save.bestStars).toBe(3);
     expect(save.bestDelivered).toBe(0);
+    expect(save.bestMoney).toBe(501);
     expect(save.runs).toBe(3);
-    expect(save.endings).toEqual(['legend']);
+    expect(save.wins).toBe(2);
+    expect(save.recentEvents).toEqual(['tram', 'taxi']);
     expect(save.settings.music).toBe(false);
     expect(save.settings.sfx).toBe(true);
-    expect(save.activeShift?.money).toBe(0);
-    expect(save.activeShift?.condition).toBe(100);
-    expect(save.activeShift?.reputation).toBe(0);
-    expect(save.activeShift?.upgrades).toEqual(['tires']);
-    expect(save.activeShift?.results).toHaveLength(1);
+  });
+
+  it('мигрирует старое поле completed в победы', () => {
+    const save = parseSave({ completed: true, bestShiftScore: 9999 });
+    expect(save.wins).toBe(1);
+    expect(save.bestScore).toBe(0);
   });
 
   it('сохраняет выключенный таймер события и не верит мусору', () => {
@@ -51,20 +46,10 @@ describe('схема сохранения', () => {
     expect(parseSave({ settings: { music: 0 } }).settings.music).toBe(true);
   });
 
-  it('не восстанавливает смену без seed', () => {
-    expect(validShift({ money: 100 })).toBeNull();
-    expect(validShift('shift')).toBeNull();
-  });
-
-  it('каждая известная концовка остаётся в списке', () => {
-    const save = parseSave({ endings: [...ENDING_IDS, 'failed', 'failed'] });
-    expect(save.endings).toEqual(ENDING_IDS);
-  });
-
   it('свежий сейв не делит массивы с шаблоном', () => {
     const a = freshSave();
     const b = freshSave();
-    a.endings.push('legend');
-    expect(b.endings).toEqual([]);
+    a.recentEvents.push('tram');
+    expect(b.recentEvents).toEqual([]);
   });
 });

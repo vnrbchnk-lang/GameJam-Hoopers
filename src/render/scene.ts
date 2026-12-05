@@ -28,7 +28,7 @@ import {
   WORLD_SCALE,
 } from './road';
 import { drawTrafficCar, drawVan } from './vehicles';
-import { drawStopBack, drawStopBay, drawStopPeople } from './people';
+import { drawSidewalkWalkers, drawStopBack, drawStopBay, drawStopPeople } from './people';
 import { drawSidewalkProps } from './props';
 import { drawEventProp } from './events';
 import { eventById } from '../game/events';
@@ -140,6 +140,7 @@ export class Scene {
     });
 
     drawSidewalkProps(ctx, w, 12_000, playerX, menuState, PALETTES.center, this.time, h - 2 * S, S);
+    drawSidewalkWalkers(ctx, w, 12_000, this.time, h - 2 * S + 1 * S, S, PALETTES.center);
 
     const vx = w * 0.6;
     drawVan({
@@ -266,8 +267,9 @@ export class Scene {
     renderables.sort((a, b) => a.lane - b.lane);
     for (const r of renderables) r.draw();
 
-    // Тротуар: ларьки, деревья, урны.
+    // Тротуар: ларьки, деревья, урны и прохожие.
     drawSidewalkProps(ctx, w, state.z, playerX, state, pal, this.time, h - 2 * S, S);
+    drawSidewalkWalkers(ctx, w, state.z, this.time, h - 2 * S + 1 * S, S, pal);
 
     // Ларёк по просьбе пассажира — поверх тротуара.
     if (state.sideRequest) {

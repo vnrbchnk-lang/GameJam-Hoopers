@@ -1,16 +1,14 @@
-import type { EndingId, ShiftState, UpgradeId } from '../game/shift';
-
 /**
- * Схема локального сейва.
+ * Схема локального сейва. Один режим — один рейс, поэтому в сейве только
+ * рекорды, настройки и память о недавних событиях.
  *
  * Формат версионируется: любое изменение структуры увеличивает `SAVE_VERSION`
- * и добавляет миграцию в `migrations.ts`. Читатель обязан пережить битые данные
- * и не ронять игру — localStorage может содержать что угодно.
+ * и добавляет миграцию в `save.ts`. Читатель обязан пережить битые данные.
  */
 
-export const SAVE_VERSION = 3;
-export const SAVE_KEY = 'omsk347.save.v3';
-export const LEGACY_KEYS = ['omsk347.save.v2', 'omsk347.save.v1'] as const;
+export const SAVE_VERSION = 4;
+export const SAVE_KEY = 'omsk347.save.v4';
+export const LEGACY_KEYS = ['omsk347.save.v3', 'omsk347.save.v2', 'omsk347.save.v1'] as const;
 
 export interface Settings {
   music: boolean;
@@ -27,20 +25,12 @@ export interface SaveData {
   bestDelivered: number;
   bestMoney: number;
   runs: number;
-  completed: boolean;
+  wins: number;
   installed: boolean;
-  bestShiftScore: number;
-  bestShiftStars: number;
-  shifts: number;
-  /** Собранные концовки смен: legend, steady, survivor, failed. */
-  endings: EndingId[];
-  /** Незакрытая смена: чекпоинт на старте рейса и после автопарка. */
-  activeShift: ShiftState | null;
+  /** Последние события: новые рейсы стараются их не повторять. */
+  recentEvents: string[];
   settings: Settings;
 }
-
-export const UPGRADE_IDS: UpgradeId[] = ['repair', 'tires', 'thermos', 'salon', 'debt'];
-export const ENDING_IDS: EndingId[] = ['legend', 'steady', 'survivor', 'failed'];
 
 const DEFAULTS: SaveData = {
   version: SAVE_VERSION,
@@ -49,21 +39,16 @@ const DEFAULTS: SaveData = {
   bestDelivered: 0,
   bestMoney: 0,
   runs: 0,
-  completed: false,
+  wins: 0,
   installed: false,
-  bestShiftScore: 0,
-  bestShiftStars: 0,
-  shifts: 0,
-  endings: [],
-  activeShift: null,
+  recentEvents: [],
   settings: { music: true, sfx: true, calm: false, eventTimer: true },
 };
 
 export function freshSave(): SaveData {
   return {
     ...DEFAULTS,
-    endings: [],
-    activeShift: null,
+    recentEvents: [],
     settings: { ...DEFAULTS.settings },
   };
 }
@@ -74,74 +59,28 @@ export function clampNumber(value: unknown, min: number, max: number, fallback: 
     : fallback;
 }
 
-function validRun(value: unknown): value is ShiftState['results'][number] {
-  if (!value || typeof value !== 'object') return false;
-  const run = value as Record<string, unknown>;
-  return (
-    typeof run.win === 'boolean' &&
-    typeof run.delivered === 'number' &&
-    typeof run.money === 'number' &&
-    typeof run.score === 'number'
-  );
-}
-
-/**
- * Проверяем сохранённую смену перед восстановлением: битый или
- * частичный localStorage не должен ронять игру и терять весь профиль.
- */
-export function validShift(value: unknown): ShiftState | null {
-  if (!value || typeof value !== 'object') return null;
-  const raw = value as Record<string, unknown>;
-  if (typeof raw.seed !== 'number' || !Number.isFinite(raw.seed)) return null;
-  const results = Array.isArray(raw.results) ? raw.results.filter(validRun) : [];
-  const run = Math.min(3, results.length);
-  const upgrades = Array.isArray(raw.upgrades)
-    ? [...new Set(raw.upgrades.filter((u): u is UpgradeId => UPGRADE_IDS.includes(u as UpgradeId)))]
-    : [];
-  const ending = ENDING_IDS.includes(raw.ending as EndingId)
-    ? (raw.ending as EndingId)
-    : null;
-  const ended = Boolean(raw.ended) || run >= 3;
-  return {
-    seed: raw.seed >>> 0,
-    run,
-    money: clampNumber(raw.money, 0, 1_000_000, 0),
-    condition: clampNumber(raw.condition, 0, 100, 60),
-    reputation: clampNumber(raw.reputation, 0, 100, 54),
-    upgrades,
-    results,
-    ended,
-    ending: ended ? (ending ?? 'survivor') : null,
-    purchasedThisGarage: Boolean(raw.purchasedThisGarage),
-  };
-}
-
 /** Разобрать объект сейва из любого источника: localStorage или импорта. */
 export function parseSave(value: unknown): SaveData {
   const parsed = (value && typeof value === 'object' ? value : {}) as Partial<SaveData> & {
+    completed?: unknown;
     endings?: unknown;
-    activeShift?: unknown;
+    recentEvents?: unknown;
     settings?: Partial<Settings> | null;
   };
-  const endings = Array.isArray(parsed.endings)
-    ? parsed.endings.filter((e): e is EndingId => ENDING_IDS.includes(e as EndingId))
+  const recent = Array.isArray(parsed.recentEvents)
+    ? parsed.recentEvents.filter((id): id is string => typeof id === 'string').slice(-12)
     : [];
   return {
     ...freshSave(),
-    ...parsed,
     version: SAVE_VERSION,
     bestScore: Math.round(clampNumber(parsed.bestScore, 0, 1_000_000_000, 0)),
     bestStars: Math.round(clampNumber(parsed.bestStars, 0, 3, 0)),
     bestDelivered: Math.round(clampNumber(parsed.bestDelivered, 0, 10_000, 0)),
     bestMoney: Math.round(clampNumber(parsed.bestMoney, 0, 100_000_000, 0)),
     runs: Math.round(clampNumber(parsed.runs, 0, 1_000_000, 0)),
-    completed: Boolean(parsed.completed),
+    wins: Math.round(clampNumber(parsed.wins, 0, 1_000_000, parsed.completed ? 1 : 0)),
     installed: Boolean(parsed.installed),
-    bestShiftScore: Math.round(clampNumber(parsed.bestShiftScore, 0, 1_000_000_000, 0)),
-    bestShiftStars: Math.round(clampNumber(parsed.bestShiftStars, 0, 3, 0)),
-    shifts: Math.round(clampNumber(parsed.shifts, 0, 1_000_000, 0)),
-    endings: [...new Set(endings)],
-    activeShift: validShift(parsed.activeShift),
+    recentEvents: [...new Set(recent)],
     settings: {
       music: parsed.settings?.music !== false,
       sfx: parsed.settings?.sfx !== false,

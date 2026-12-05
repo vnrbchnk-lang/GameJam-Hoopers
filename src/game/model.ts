@@ -43,8 +43,8 @@ const DEFAULT_OPTIONS: Required<RunOptions> = {
   trafficMul: 1,
   damageMul: 1,
   events: true,
-  runIndex: 0,
   eventDecisionTime: EVENT_DECISION_TIME,
+  avoidEvents: [],
   label: '',
 };
 
@@ -139,7 +139,7 @@ export class GameModel {
       requestsServed: 0,
       requestsFailed: 0,
       pendingEvent: null,
-      eventPlan: planEvents(seed, this.opts.runIndex ?? 0),
+      eventPlan: planEvents(seed, this.opts.avoidEvents),
       doneEvents: [],
       eventLog: [],
       nextStop: firstStop,
@@ -257,6 +257,7 @@ export class GameModel {
     }
 
     this.updateTraffic(dt);
+    this.updateHorns(dt);
     this.updateHazards(dt);
     this.checkStops();
     this.updateSideRequest();
@@ -705,6 +706,27 @@ export class GameModel {
     s.traffic = s.traffic.filter((c) => c.z > s.z - 3000 && c.z < s.z + 14_000);
   }
 
+  /**
+   * Гудки соседей: сигналят, только если реально сближаются в одной полосе.
+   * Кулдаун на машину не даёт превратить это в непрерывный оркестр.
+   */
+  private updateHorns(dt: number): void {
+    const s = this.state;
+    for (const car of s.traffic) {
+      if (car.honkCooldown > 0) car.honkCooldown = Math.max(0, car.honkCooldown - dt);
+      if (car.hit || car.honkCooldown > 0) continue;
+      const carLane = car.laneT < 1 ? lerp(car.laneFrom, car.laneTo, car.laneT) : car.lane;
+      if (Math.abs(carLane - s.laneFloat) > 0.55) continue;
+      const gap = Math.abs(car.z - s.z);
+      if (gap < 240 || gap > 1500) continue;
+      const ahead = car.z > s.z;
+      const closing = ahead ? s.speed > car.speed + 2 : car.speed > s.speed + 2;
+      if (!closing) continue;
+      car.honkCooldown = 3.5 + this.rng() * 4;
+      s.events.push({ type: 'honk', car, gap, ahead });
+    }
+  }
+
   private laneFree(lane: number, z: number, exceptId: number): boolean {
     return !this.state.traffic.some(
       (c) => c.id !== exceptId && c.lane === lane && Math.abs(c.z - z) < 1600,
@@ -770,6 +792,7 @@ export class GameModel {
       blink: 0,
       laneChangeIn: 3 + this.rng() * 6,
       wobble: this.rng() * 10,
+      honkCooldown: 0,
     });
   }
 
@@ -793,6 +816,7 @@ export class GameModel {
       blink: 0,
       laneChangeIn: 99,
       wobble: 0,
+      honkCooldown: 0,
     });
   }
 

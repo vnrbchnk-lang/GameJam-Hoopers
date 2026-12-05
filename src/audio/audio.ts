@@ -471,7 +471,7 @@ export class AudioEngine {
         track.level.gain.setTargetAtTime(target, now, Math.max(0.2, time / 3));
       }
     }
-    if (this.engineBus) this.engineBus.gain.setTargetAtTime(this.mode === 'game' && this.sfxEnabled ? 0.55 : 0, now, 0.4);
+    if (this.engineBus) this.engineBus.gain.setTargetAtTime(this.mode === 'game' && this.sfxEnabled ? 0.72 : 0, now, 0.4);
     if (this.windBus) this.windBus.gain.setTargetAtTime(this.mode === 'game' && this.sfxEnabled ? 0.5 : 0, now, 0.6);
   }
 
@@ -482,8 +482,8 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const norm = Math.min(1, speedKmh / 90);
     this.engineSource.playbackRate.setTargetAtTime(0.62 + norm * 0.8, now, 0.2);
-    this.engineGain.gain.setTargetAtTime(0.05 + norm * 0.1, now, 0.18);
-    this.engineFilter.frequency.setTargetAtTime(280 + speedKmh * 14, now, 0.2);
+    this.engineGain.gain.setTargetAtTime(0.08 + norm * 0.16, now, 0.18);
+    this.engineFilter.frequency.setTargetAtTime(240 + speedKmh * 16, now, 0.2);
     if (this.windGain) {
       this.windGain.gain.setTargetAtTime(0.02 + bridgeMix * 0.18 + norm * 0.02, now, 0.8);
     }

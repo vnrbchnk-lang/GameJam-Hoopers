@@ -90,10 +90,10 @@ export interface RunOptions {
   damageMul?: number;
   /** Выключить события (для детерминированных тестов и скриншотов). */
   events?: boolean;
-  /** Номер рейса в смене: 0..2. Меняет набор событий на дороге. */
-  runIndex?: number;
   /** Секунд на выбор в событии. 0 — без авто-решения, ждём игрока. */
   eventDecisionTime?: number;
+  /** События прошлых рейсов: план старается их не повторять. */
+  avoidEvents?: string[];
   label?: string;
 }
 
@@ -125,10 +125,6 @@ export interface SideEventDef {
   radio: string;
   prompt: string;
   visual: 'tram' | 'barrier' | 'evac' | 'signal' | 'wind' | 'crowd' | 'taxi' | 'rival' | 'fare' | 'snow' | 'none';
-  /** Всегда попадает в план рейса. Нужно для авторских якорей маршрута. */
-  always?: boolean;
-  /** На каких рейсах смены доступно событие: 0 — вечер, 1 — час пик, 2 — последний. */
-  runs?: number[];
   /** Сколько людей должно быть в салоне, чтобы событие случилось. */
   requiresOnboard?: number;
   /** Условия по репутации в момент срабатывания. */
@@ -180,6 +176,8 @@ export interface TrafficCar {
   blink: number;
   laneChangeIn: number;
   wobble: number;
+  /** Секунды до следующего гудка: не даём машине сигналить каждый кадр. */
+  honkCooldown: number;
 }
 
 export interface Hazard {
@@ -264,6 +262,7 @@ export type GameEvent =
   | { type: 'lane'; lane: number }
   | { type: 'brake' }
   | { type: 'collision'; car: TrafficCar }
+  | { type: 'honk'; car: TrafficCar; gap: number; ahead: boolean }
   | { type: 'pothole'; hazard: Hazard }
   | { type: 'ice' }
   | { type: 'cones'; hazard: Hazard }

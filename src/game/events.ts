@@ -14,7 +14,6 @@ export const SIDE_EVENTS: SideEventDef[] = [
   {
     id: 'tram',
     at: 24_000,
-    always: true,
     title: 'Трамвай на переезде',
     radio: 'Трамвай на переезде. Ждём или проскакиваем?',
     prompt: 'Впереди трамвай пересекает дорогу. В салоне тихо, все смотрят на тебя.',
@@ -50,7 +49,6 @@ export const SIDE_EVENTS: SideEventDef[] = [
   {
     id: 'closure',
     at: 46_000,
-    always: true,
     title: 'Перекрытие на Любинском',
     radio: 'Любинский перекрыт. Дворы или пути?',
     prompt: 'Ограждения перегородили полосу. Объезд есть, но он не бесплатный.',
@@ -396,7 +394,6 @@ export const SIDE_EVENTS: SideEventDef[] = [
   {
     id: 'rush',
     at: 63_000,
-    runs: [1],
     title: 'Час пик на Площади',
     radio: 'Час пик. Площадь стоит. Держись правого края.',
     prompt: 'Пробка сжалась в одну полосу, а до остановки ещё два квартала.',
@@ -432,7 +429,6 @@ export const SIDE_EVENTS: SideEventDef[] = [
   {
     id: 'night',
     at: 118_000,
-    runs: [2],
     title: 'Последний рейс',
     radio: 'Последний рейс. На остановке кто-то машет.',
     prompt: 'Уже почти пусто, но человек бежит к маршрутке через двор.',
@@ -496,6 +492,209 @@ export const SIDE_EVENTS: SideEventDef[] = [
       },
     ],
   },
+  {
+    id: 'dog',
+    at: 28_000,
+    title: 'Собака на дороге',
+    radio: 'Собака выбежала на дорогу. Держи ухо востро.',
+    prompt: 'Рыжий пёс стоит между полосами и смотрит на фары.',
+    visual: 'crowd',
+    choices: [
+      {
+        id: 'stop',
+        label: 'Остановиться и пропустить',
+        hint: '−6 с · репутация +3',
+        effect: {
+          text: 'Пёс перебежал и сел у тротуара. В салоне заулыбались.',
+          tone: 'good',
+          time: -6,
+          reputation: 3,
+        },
+      },
+      {
+        id: 'around',
+        label: 'Объехать по соседней',
+        hint: '+2 с · состояние −3 · репутация −1',
+        effect: {
+          text: 'Объехали. Пёс метнулся в сторону, пассажиры охнули.',
+          tone: 'bad',
+          time: 2,
+          condition: -3,
+          reputation: -1,
+          comboReset: true,
+          speedCap: 40,
+        },
+      },
+    ],
+  },
+  {
+    id: 'sale',
+    at: 44_000,
+    title: 'Пирожки у ларька',
+    radio: 'У ларька горячие пирожки. Пассажиры оживились.',
+    prompt: 'Очередь у ларька машет маршрутке. До остановки ещё далеко.',
+    visual: 'fare',
+    choices: [
+      {
+        id: 'stop',
+        label: 'Прижаться и взять партию',
+        hint: '−7 с · +60 ₽ · репутация +2',
+        effect: {
+          text: 'Взяли партию горячих. В салоне запахло тестом и корицей.',
+          tone: 'good',
+          time: -7,
+          money: 60,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'pass',
+        label: 'Ехать по расписанию',
+        hint: '+2 с · репутация −1',
+        effect: {
+          text: 'Проехали мимо. Кто-то вздохнул про пирожки.',
+          tone: 'bad',
+          time: 2,
+          reputation: -1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'snowball',
+    at: 70_000,
+    title: 'Дети у горки',
+    radio: 'У горки дети. Не гони, слышишь?',
+    prompt: 'Снежки летят через дорогу, один уже стукнул по стеклу.',
+    visual: 'crowd',
+    choices: [
+      {
+        id: 'slow',
+        label: 'Сбросить скорость',
+        hint: '−5 с · репутация +2',
+        effect: {
+          text: 'Проехали медленно. Дети помахали вслед.',
+          tone: 'good',
+          time: -5,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'fast',
+        label: 'Проехать быстро',
+        hint: '+2 с · состояние −3 · репутация −2',
+        effect: {
+          text: 'Проскочили. Ещё один снежок догнал борт.',
+          tone: 'bad',
+          time: 2,
+          condition: -3,
+          reputation: -2,
+          comboReset: true,
+          speedCap: 45,
+        },
+      },
+    ],
+  },
+  {
+    id: 'ambulance',
+    at: 90_000,
+    title: 'Скорая сзади',
+    radio: 'Сзади скорая с мигалкой. Уступи.',
+    prompt: 'Синий свет бьёт в зеркала. Дорога узкая, но разъехаться можно.',
+    visual: 'taxi',
+    choices: [
+      {
+        id: 'yield',
+        label: 'Прижаться и пропустить',
+        hint: '−7 с · репутация +4',
+        effect: {
+          text: 'Прижались. Скорая прошла, водитель поднял руку.',
+          tone: 'good',
+          time: -7,
+          reputation: 4,
+        },
+      },
+      {
+        id: 'hold',
+        label: 'Держать полосу',
+        hint: '+2 с · состояние −4 · репутация −4',
+        effect: {
+          text: 'Не уступили. Скорая объехала по сугробу, сигнал ещё долго звенел.',
+          tone: 'bad',
+          time: 2,
+          condition: -4,
+          reputation: -4,
+          comboReset: true,
+          speedCap: 40,
+        },
+      },
+    ],
+  },
+  {
+    id: 'bag',
+    at: 108_000,
+    title: 'Забытая сумка',
+    radio: 'В салоне забыли сумку. Что с ней?',
+    prompt: 'На сиденье осталась сумка с продуктами. Хозяин уже далеко.',
+    visual: 'fare',
+    requiresOnboard: 2,
+    choices: [
+      {
+        id: 'back',
+        label: 'Вернуться на остановку',
+        hint: '−9 с · репутация +4',
+        effect: {
+          text: 'Вернулись. Хозяин сумки уже ждал на остановке.',
+          tone: 'good',
+          time: -9,
+          reputation: 4,
+        },
+      },
+      {
+        id: 'keep',
+        label: 'Отвезти в автопарк',
+        hint: '+1 с · репутация −2',
+        effect: {
+          text: 'Сумка поехала в автопарк. Хозяин остался ни с чем.',
+          tone: 'bad',
+          time: 1,
+          reputation: -2,
+        },
+      },
+    ],
+  },
+  {
+    id: 'photo',
+    at: 130_000,
+    title: 'Фотограф на мосту',
+    radio: 'На мосту кто-то снимает закат. Аккуратнее.',
+    prompt: 'Человек с штативом стоит у самой кромки. Красивый кадр, опасное место.',
+    visual: 'crowd',
+    choices: [
+      {
+        id: 'slow',
+        label: 'Сбавить и объехать',
+        hint: '−5 с · репутация +2',
+        effect: {
+          text: 'Объехали тихо. Фотограф поймал кадр и кивнул.',
+          tone: 'good',
+          time: -5,
+          reputation: 2,
+        },
+      },
+      {
+        id: 'horn',
+        label: 'Пошуметь и проехать',
+        hint: '+1 с · репутация −2',
+        effect: {
+          text: 'Гуднули. Штатив качнулся, кадр пропал.',
+          tone: 'bad',
+          time: 1,
+          reputation: -2,
+        },
+      },
+    ],
+  },
 ];
 
 /** Найти определение события по id. */
@@ -520,26 +719,33 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
 }
 
 /**
- * План событий на рейс: детерминированный от seed и номера рейса.
- * Якорные события (трамвай, перекрытие) остаются всегда, остальные
- * выбираются с зазором, чтобы карточки не шли подряд.
+ * План событий на рейс: детерминированный от seed и памяти прошлых рейсов.
+ * Сначала берутся события, которых давно не было, потом — знакомые.
+ * Зазор не даёт карточкам идти подряд.
  */
-export function planEvents(seed: number, runIndex = 0, target = EVENTS_PER_RUN): string[] {
-  const rng = makeRng((seed ^ Math.imul(runIndex + 1, 2_654_435_761)) >>> 0);
-  const pool = SIDE_EVENTS.filter((e) => !e.runs || e.runs.includes(runIndex));
-  const picked = pool.filter((e) => e.always);
-  const rest = shuffle(pool.filter((e) => !e.always), rng);
+export function planEvents(
+  seed: number,
+  avoid: string[] = [],
+  target = EVENTS_PER_RUN,
+): string[] {
+  const rng = makeRng(seed >>> 0);
+  const pool = SIDE_EVENTS;
+  const avoidSet = new Set(avoid);
+  const fresh = shuffle(pool.filter((e) => !avoidSet.has(e.id)), rng);
+  const stale = shuffle(pool.filter((e) => avoidSet.has(e.id)), rng);
+  const picked: SideEventDef[] = [];
 
-  const fill = (gap: number): void => {
-    for (const event of rest) {
+  const fill = (items: SideEventDef[], gap: number): void => {
+    for (const event of items) {
       if (picked.length >= target) return;
       if (picked.some((p) => p.id === event.id)) continue;
       if (picked.every((p) => Math.abs(p.at - event.at) >= gap)) picked.push(event);
     }
   };
-  fill(MIN_EVENT_GAP);
-  if (picked.length < target) fill(7_000);
-  if (picked.length < target) fill(0);
+  fill(fresh, MIN_EVENT_GAP);
+  if (picked.length < target) fill(stale, MIN_EVENT_GAP);
+  if (picked.length < target) fill([...fresh, ...stale], 7_000);
+  if (picked.length < target) fill([...fresh, ...stale], 0);
 
   return picked.sort((a, b) => a.at - b.at).map((e) => e.id);
 }

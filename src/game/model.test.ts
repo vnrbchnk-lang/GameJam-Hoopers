@@ -19,6 +19,11 @@ function step(m: GameModel, seconds: number, lane = 0, brake = false): void {
   }
 }
 
+/** Оставить в плане рейса одно событие: тесту не важен случайный выбор. */
+function planOnly(m: GameModel, id: string): void {
+  m.state.eventPlan = [id];
+}
+
 function person(partial: Partial<Passenger> & Pick<Passenger, 'id' | 'name'>): Passenger {
   return {
     kind: 'worker',
@@ -309,12 +314,47 @@ describe('game model', () => {
         blink: 0,
         laneChangeIn: 9,
         wobble: 0,
+        honkCooldown: 0,
       },
     ];
     m.update(1 / 60, { lane: 0, brake: false });
     expect(m.state.condition).toBeLessThan(100);
     expect(m.state.traffic[0].hit).toBe(true);
     expect(m.state.events.some((e) => e.type === 'collision')).toBe(true);
+  });
+
+  it('honks when closing on a car in the same lane, then waits', () => {
+    const m = model();
+    m.state.eventPlan = [];
+    m.state.z = 10_000;
+    m.state.speed = 60;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    m.state.traffic = [
+      {
+        id: 1,
+        lane: 1,
+        laneFrom: 1,
+        laneTo: 1,
+        laneT: 1,
+        z: m.state.z + 800,
+        speed: 30,
+        kind: 'car',
+        color: 0,
+        len: 190,
+        height: 80,
+        hit: false,
+        blink: 0,
+        laneChangeIn: 9,
+        wobble: 0,
+        honkCooldown: 0,
+      },
+    ];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.events.some((e) => e.type === 'honk')).toBe(true);
+    m.state.events = [];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.events.some((e) => e.type === 'honk')).toBe(false);
   });
 
   it('takes damage from a pothole', () => {
@@ -360,7 +400,7 @@ describe('game model', () => {
     expect(m.getResult().win).toBe(false);
   });
 
-  it('fails when the shift timer runs out', () => {
+  it('fails when the run timer runs out', () => {
     const m = model();
     m.state.timeLeft = 0.005;
     m.update(1 / 60, { lane: 0, brake: false });
@@ -419,6 +459,7 @@ describe('game model', () => {
 
   it('stops the run at a road event and applies the calm choice', () => {
     const m = model();
+    planOnly(m, 'tram');
     const tram = SIDE_EVENTS.find((e) => e.id === 'tram');
     expect(tram).toBeTruthy();
     m.state.z = tram?.at ?? 24_000;
@@ -443,6 +484,7 @@ describe('game model', () => {
 
   it('auto-resolves an ignored event with the calm choice', () => {
     const m = model();
+    planOnly(m, 'tram');
     const tram = SIDE_EVENTS.find((e) => e.id === 'tram');
     m.state.z = tram?.at ?? 24_000;
     m.state.speed = 50;
@@ -459,6 +501,7 @@ describe('game model', () => {
   it('keeps the event card open without a timer when accessibility mode is on', () => {
     const m = new GameModel(ROUTE, 42, { eventDecisionTime: 0 });
     m.start();
+    planOnly(m, 'tram');
     const tram = SIDE_EVENTS.find((e) => e.id === 'tram');
     m.state.z = tram?.at ?? 24_000;
     m.state.speed = 50;
@@ -474,6 +517,7 @@ describe('game model', () => {
 
   it('charges condition and combo for the risky event choice', () => {
     const m = model();
+    planOnly(m, 'closure');
     const closure = SIDE_EVENTS.find((e) => e.id === 'closure');
     m.state.z = closure?.at ?? 33_500;
     m.state.speed = 50;

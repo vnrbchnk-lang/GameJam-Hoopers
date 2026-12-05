@@ -45,6 +45,10 @@ export function drawSidewalkProps(
     } else {
       drawProp(ctx, x, groundY, scale, (c) => drawSnowman(c, 0, 0, rng, pal));
     }
+    // Иногда рядом с деревом или ларьком ждёт собака.
+    if (hash2(i, 17) > 0.82) {
+      drawProp(ctx, x + 58, groundY, scale, (c) => drawDog(c, 0, 0, pal));
+    }
   }
   // Снежные валы вдоль бордюра.
   ctx.fillStyle = 'rgba(250,247,240,0.5)';
@@ -214,6 +218,47 @@ function drawBollards(ctx: CanvasRenderingContext2D, x: number, base: number, n:
     ctx.fillStyle = 'rgba(246,241,232,0.8)';
     ctx.fillRect(x + i * 26 - 4, base - 33, 8, 3);
   }
+}
+
+function drawDog(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  base: number,
+  pal: Palette,
+): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(x, base - 2, 18, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#7a5a3f';
+  ctx.beginPath();
+  ctx.ellipse(x, base - 18, 14, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x + 13, base - 25, 6, 0, Math.PI * 2);
+  ctx.fill();
+  // Уши и хвост.
+  ctx.fillStyle = '#5d4430';
+  ctx.beginPath();
+  ctx.moveTo(x + 10, base - 29);
+  ctx.lineTo(x + 9, base - 35);
+  ctx.lineTo(x + 14, base - 31);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 13, base - 22);
+  ctx.lineTo(x - 20, base - 29);
+  ctx.lineTo(x - 15, base - 19);
+  ctx.fill();
+  // Лапы.
+  ctx.fillStyle = '#4d3828';
+  ctx.fillRect(x - 10, base - 13, 3, 13);
+  ctx.fillRect(x + 7, base - 13, 3, 13);
+  ctx.fillStyle = pal.snow;
+  ctx.beginPath();
+  ctx.arc(x - 14, base - 4, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawSnowman(

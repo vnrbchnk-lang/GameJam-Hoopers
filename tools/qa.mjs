@@ -51,16 +51,15 @@ async function run(name, browserType, viewport, options = {}) {
     await page.waitForTimeout(700);
     const started = await page.evaluate(() => {
       const s = window.__OMSK__.model.state;
-      const shift = window.__OMSK__.shift;
       return {
         phase: s.phase,
         z: s.z,
         screen: document.getElementById('screen-game').className,
-        shiftRun: shift?.run,
+        plan: s.eventPlan,
       };
     });
     if (started.phase !== 'driving' && started.phase !== 'countdown') throw new Error('игра не стартовала');
-    if (started.shiftRun !== 0) throw new Error('мета-смена не создалась');
+    if (!Array.isArray(started.plan) || started.plan.length !== 5) throw new Error('план событий не собрался');
 
     await page.evaluate(() => {
       const s = window.__OMSK__.model.state;
@@ -78,9 +77,11 @@ async function run(name, browserType, viewport, options = {}) {
     });
     if (!boarded.served || boarded.onboard <= 0) throw new Error('посадка не сработала');
 
-    // Событие: подъезжаем к трамваю, карточка должна остановить рейс.
+    // Событие: фиксируем план на трамвае и подъезжаем.
     await page.evaluate(() => {
       const s = window.__OMSK__.model.state;
+      s.eventPlan = ['tram'];
+      s.doneEvents = [];
       s.z = 24_000;
       s.speed = 50;
       s.lane = 1;
@@ -177,92 +178,35 @@ async function run(name, browserType, viewport, options = {}) {
       await page.waitForTimeout(650);
     };
 
-    // Рейс 1 → автопарк. Покупаем ремонт и выезжаем во второй рейс.
-    await finishRun();
-    const garage1 = await page.evaluate(() => ({
-      active: document.getElementById('screen-garage').classList.contains('is-active'),
-      upgrades: document.querySelectorAll('#garage-upgrades .upgrade').length,
-      run: window.__OMSK__.shift?.run,
-      money: window.__OMSK__.shift?.money,
-    }));
-    if (!garage1.active || garage1.upgrades < 4) throw new Error('автопарк не открылся');
-    if (garage1.run !== 1) throw new Error('смена не учла первый рейс');
-    await page.click('#garage-upgrades .upgrade__buy:not([disabled])');
-    await page.waitForTimeout(250);
-    const repaired = await page.evaluate(() => window.__OMSK__.shift?.condition);
-    if (typeof repaired !== 'number' || repaired < 78) throw new Error('покупка в автопарке не применилась');
-
-    // Перезагрузка: активная смена и покупка должны пережить reload.
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
-    const resume = await page.evaluate(() => ({
-      label: document.querySelector('#btn-start span')?.textContent,
-      run: window.__OMSK__.shift?.run ?? null,
-      saved: JSON.parse(localStorage.getItem('omsk347.save.v3') ?? '{}').activeShift?.run ?? null,
-    }));
-    if (resume.label !== 'Продолжить смену' || resume.saved !== 1) {
-      throw new Error('активная смена не восстановилась');
-    }
-    await page.click('#btn-start');
-    await page.waitForTimeout(900);
-    const secondRun = await page.evaluate(() => ({
-      screen: document.getElementById('screen-game').classList.contains('is-active'),
-      run: window.__OMSK__.shift?.run,
-      phase: window.__OMSK__.model.state.phase,
-      condition: window.__OMSK__.shift?.condition,
-    }));
-    if (!secondRun.screen || secondRun.run !== 1) throw new Error('второй рейс не стартовал');
-
-    // Рейс 2 → автопарк.
-    await finishRun();
-    const garage2 = await page.evaluate(() => ({
-      active: document.getElementById('screen-garage').classList.contains('is-active'),
-      run: window.__OMSK__.shift?.run,
-    }));
-    if (!garage2.active || garage2.run !== 2) throw new Error('второй рейс не закрылся');
-    await page.click('#btn-drive');
-    await page.waitForTimeout(800);
-
-    // Рейс 3 → финальная газета и концовка.
     await finishRun();
     const result = await page.evaluate(() => ({
       active: document.getElementById('screen-result').classList.contains('is-active'),
+      kicker: document.getElementById('result-kicker').textContent,
       stars: [...document.querySelectorAll('#result-stars i')].filter((e) => e.classList.contains('is-on')).length,
       people: document.querySelectorAll('#result-people .paper__person').length,
-      ended: window.__OMSK__.shift?.ended,
-      ending: window.__OMSK__.shift?.ending,
-      runs: window.__OMSK__.shift?.run,
+      best: JSON.parse(localStorage.getItem('omsk347.save.v4') ?? '{}').bestScore,
+      recent: JSON.parse(localStorage.getItem('omsk347.save.v4') ?? '{}').recentEvents ?? [],
     }));
     if (!result.active || result.stars < 1) throw new Error('итоговый экран не открылся');
     if (result.people < 1) throw new Error('истории пассажиров не попали в газету');
-    if (!result.ended || result.runs !== 3) throw new Error('смена не завершилась после трёх рейсов');
+    if (!result.kicker.includes('РЕЙС')) throw new Error('газета не в формате одного рейса');
+    if (typeof result.best !== 'number' || result.best <= 0) throw new Error('рекорд не сохранился');
+    if (!Array.isArray(result.recent) || result.recent.length === 0) throw new Error('память событий не записалась');
 
-    // Быстрый рейс: отдельный режим без мета-смены и своя газета.
+    // Новый рейс не должен повторять только что увиденные события.
     await page.click('#btn-result-menu');
     await page.waitForTimeout(250);
-    await page.click('#btn-quick');
+    await page.click('#btn-start');
     await page.waitForTimeout(600);
-    const quick = await page.evaluate(() => ({
-      game: document.getElementById('screen-game').classList.contains('is-active'),
-      shift: window.__OMSK__.shift,
-      mode: window.__OMSK__.app.mode,
-    }));
-    if (!quick.game || quick.shift !== null || quick.mode !== 'quick') {
-      throw new Error('быстрый рейс не стартовал отдельно от смены');
-    }
+    const nextPlan = await page.evaluate(() => window.__OMSK__.model.state.eventPlan);
+    const repeated = nextPlan.filter((id) => result.recent.includes(id));
+    if (repeated.length > 1) throw new Error('новый рейс повторяет прошлые события');
+
+    // Сохранение файлом: экспорт и импорт прогресса.
     await page.click('#btn-pause');
     await page.waitForTimeout(200);
     await page.click('#btn-quit');
-    await page.waitForTimeout(600);
-    const quickResult = await page.evaluate(() => ({
-      result: document.getElementById('screen-result').classList.contains('is-active'),
-      kicker: document.getElementById('result-kicker').textContent,
-    }));
-    if (!quickResult.result || !quickResult.kicker.includes('РЕЙС')) {
-      throw new Error('итоги быстрого рейса не открылись');
-    }
-
-    // Сохранение файлом: экспорт и импорт прогресса.
+    await page.waitForTimeout(500);
     await page.click('#btn-result-menu');
     await page.waitForTimeout(250);
     await page.click('#btn-settings');
@@ -273,20 +217,16 @@ async function run(name, browserType, viewport, options = {}) {
     if (!exported.includes('скачан')) throw new Error('экспорт сохранения не сработал');
 
     const imported = {
-      version: 3,
+      version: 4,
       bestScore: 4321,
       bestStars: 2,
       bestDelivered: 10,
       bestMoney: 100,
       runs: 5,
-      completed: true,
+      wins: 4,
       installed: false,
-      bestShiftScore: 0,
-      bestShiftStars: 0,
-      shifts: 0,
-      endings: ['legend'],
-      activeShift: null,
-      settings: { music: true, sfx: true, calm: false },
+      recentEvents: ['taxi'],
+      settings: { music: true, sfx: true, calm: false, eventTimer: true },
     };
     page.once('dialog', (dialog) => void dialog.accept());
     await page.setInputFiles('#save-import', {
@@ -299,8 +239,8 @@ async function run(name, browserType, viewport, options = {}) {
       null,
       { timeout: 4000 },
     );
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('omsk347.save.v3') ?? '{}'));
-    if (stored.bestScore !== 4321 || stored.endings?.[0] !== 'legend') {
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('omsk347.save.v4') ?? '{}'));
+    if (stored.bestScore !== 4321 || stored.recentEvents?.[0] !== 'taxi') {
       throw new Error('импорт сохранения не записал прогресс');
     }
     await page.click('#modal-settings [data-close="settings"]');
@@ -326,7 +266,7 @@ async function run(name, browserType, viewport, options = {}) {
 
     if (errors.length) throw new Error(`консоль: ${errors.join(' | ')}`);
     if (fps < 30) throw new Error(`низкий FPS: ${fps}`);
-    console.log(`✅ ${name}: старт, посадка, пауза, итоги, ${fps} FPS, ошибок нет`);
+    console.log(`✅ ${name}: старт, посадка, событие, салон, итоги, новый план, сейв, ${fps} FPS, ошибок нет`);
   } catch (e) {
     failed += 1;
     console.error(`❌ ${name}: ${e instanceof Error ? e.message : e}`);

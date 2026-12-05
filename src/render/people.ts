@@ -164,6 +164,48 @@ export function drawStopBack(a: StopArgs): void {
   ctx.restore();
 }
 
+/**
+ * Прохожие на тротуаре: город живёт не только на остановках.
+ * Позиции детерминированы от полосы, поэтому не мерцают между кадрами.
+ */
+export function drawSidewalkWalkers(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  scroll: number,
+  time: number,
+  groundY: number,
+  scale: number,
+  pal: Palette,
+): void {
+  const slot = 1000;
+  const off = scroll * 0.985;
+  const start = Math.floor((off - 500) / slot);
+  const end = Math.floor((off + w / Math.max(0.2, scale) + 500) / slot);
+  const kinds: PassengerKind[] = ['student', 'worker', 'babushka', 'musician'];
+  for (let i = start; i <= end; i += 1) {
+    const seed = i * 137 + 29;
+    const rng = makeRng(seed);
+    if (rng() > 0.55) continue;
+    const kind = kinds[Math.floor(rng() * kinds.length)];
+    const drift = Math.sin(time * 0.35 + i * 1.7) * 34;
+    const x = (i * slot + drift - off) * scale;
+    if (x < -90 * scale || x > w + 90 * scale) continue;
+    const walking = rng() > 0.28;
+    const bob = walking ? 0 : Math.sin(time * 1.4 + i) * 0.6 * scale;
+    drawPassengerSprite(
+      ctx,
+      x,
+      groundY - 2 * scale + bob,
+      kind,
+      seed,
+      scale * 1.22,
+      walking ? 1 : 0,
+      pal,
+      time * 1.15 + i * 0.7,
+    );
+  }
+}
+
 /** Передняя часть: пассажиры. Рисуется после машин. */
 export function drawStopPeople(a: StopArgs): void {
   const { ctx, playerX, index, x, state, pal, time, groundY, scale } = a;

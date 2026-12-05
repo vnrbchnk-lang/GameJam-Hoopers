@@ -82,21 +82,14 @@
               уворачивайся от ям и не дай маршрутке развалиться раньше конечной.
             </p>
             <div class="menu__actions reveal" style="--d: 0.36s">
-              <button id="btn-quick" class="btn btn--primary" type="button">
-                <span>Один рейс</span>
+              <button id="btn-start" class="btn btn--primary" type="button">
+                <span>Начать рейс</span>
                 <kbd>Enter</kbd>
               </button>
-              <button id="btn-start" class="btn btn--ghost" type="button">
-                <span>Начать смену</span>
-              </button>
               <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
-              <button id="btn-daily" class="btn btn--ghost btn--daily" type="button">
-                <span>Рейс дня</span>
-                <em id="daily-date">04.12</em>
-              </button>
             </div>
             <p class="menu__note reveal" style="--d: 0.44s">
-              <span>рейс ~4 мин</span><span>смена 3 рейса</span><span>клавиатура / тач</span>
+              <span>рейс ~4 мин</span><span>20 событий</span><span>клавиатура / тач</span>
             </p>
           </div>
 
@@ -234,59 +227,27 @@
 
         <div id="pause" class="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <div class="modal__panel">
-            <p class="eyebrow">смена на паузе</p>
+            <p class="eyebrow">рейс на паузе</p>
             <h2 id="pause-title">Перекур</h2>
             <p class="modal__text">Двигатель работает. Пассажиры ждут.</p>
             <div class="modal__actions">
               <button id="btn-resume" class="btn btn--primary" type="button">Продолжить</button>
               <button id="btn-pause-howto" class="btn btn--ghost" type="button">Как играть</button>
               <button id="btn-pause-sound" class="btn btn--quiet" type="button">Звук: вкл</button>
-              <button id="btn-quit" class="btn btn--quiet" type="button">Завершить смену</button>
+              <button id="btn-quit" class="btn btn--quiet" type="button">Завершить рейс</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- АВТОПАРК -->
-      <section id="screen-garage" class="screen screen--garage" aria-label="Автопарк">
-        <div class="garage__wrap">
-          <article class="garage">
-            <header class="garage__head">
-              <div>
-                <p class="eyebrow">автопарк №7 · между рейсами</p>
-                <h2 id="garage-title">После рейса 1 из 3</h2>
-              </div>
-              <div class="garage__plate" aria-hidden="true">347</div>
-            </header>
-            <p class="garage__meta" id="garage-meta"></p>
-            <p class="garage__alert" id="garage-alert" hidden></p>
-            <div class="garage__stats">
-              <div><span>кошелёк</span><b id="garage-money">0 ₽</b></div>
-              <div><span>состояние</span><b id="garage-condition">86%</b></div>
-              <div><span>репутация</span><b id="garage-reputation">54</b></div>
-            </div>
-            <p class="garage__lead">
-              Выручка одна на всю смену. Ремонт и шины доживут до последнего рейса,
-              термос добавит времени, а чистый салон — уважения в диспетчерской.
-            </p>
-            <div id="garage-upgrades" class="garage__upgrades"></div>
-            <footer class="garage__foot">
-              <p id="garage-preview"></p>
-              <button id="btn-drive" class="btn btn--primary" type="button">Выехать · Enter</button>
-            </footer>
-          </article>
-          <p class="result__fine">Смена из трёх рейсов · износ и репутация переходят дальше</p>
-        </div>
-      </section>
-
       <!-- ИТОГИ -->
-      <section id="screen-result" class="screen screen--result" aria-label="Итоги смены">
+      <section id="screen-result" class="screen screen--result" aria-label="Итоги рейса">
         <div class="result__wrap">
           <article class="paper" id="paper">
             <header class="paper__masthead">
               <div>
                 <span class="paper__city">ОМСК</span>
-                <h2>ВЕЧЕРНЯЯ СМЕНА</h2>
+                <h2>ВЕЧЕРНИЙ РЕЙС</h2>
               </div>
               <div class="paper__date">04.12.2026<br /><span>вечерний выпуск</span></div>
             </header>
@@ -317,7 +278,7 @@
             <p class="paper__events" id="result-events"></p>
             <div class="paper__stamp" id="result-stamp">ЛИЧНЫЙ РЕКОРД</div>
             <div class="paper__actions">
-              <button id="btn-again" class="btn btn--primary" type="button">Ещё смену</button>
+              <button id="btn-again" class="btn btn--primary" type="button">Ещё рейс</button>
               <button id="btn-result-menu" class="btn btn--ghost" type="button">В меню</button>
               <button id="btn-share" class="btn btn--quiet" type="button">Поделиться</button>
             </div>
@@ -353,8 +314,8 @@
           </div>
           <div class="howto__rules">
             <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
-            <p><b>Рейс или смена:</b> «Один рейс» — короткая сессия на ~4 минуты, с неё лучше начинать. «Смена» — три рейса с автопарком между ними: ремонт, шины, термос и чистый салон. Состояние и репутация переходят из рейса в рейс, а финал зависит от всей смены.</p>
-            <p><b>События:</b> трамвай, перекрытие, ветер, пассажирке плохо. Выбирай <kbd>1</kbd> или <kbd>2</kbd>: спокойный путь стоит времени, быстрый — машины и репутации. Если молчать, диспетчер выберет спокойный.</p>
+            <p><b>Формат:</b> один рейс на ~4–5 минут. Смена одна, но каждый раз дорога другая: события выбираются из большого набора, а недавние не повторяются. Довезти людей, сохранить машину и не потерять репутацию — этого достаточно.</p>
+            <p><b>События:</b> трамвай, перекрытие, ветер, таксист, снегоуборщик, пассажиры. Выбирай <kbd>1</kbd> или <kbd>2</kbd>: спокойный путь стоит времени, быстрый — машины и репутации. Если молчать, диспетчер выберет спокойный; таймер можно выключить в настройках.</p>
             <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца рейса. Пропущенная остановка — жалоба.</p>
             <p><b>Звёзды:</b> за пассажиров, состояние машины, запас времени и отсутствие жалоб. Подсказки — в HUD и на дороге.</p>
           </div>
@@ -406,13 +367,13 @@
           <p class="modal__text">
             «ОМСК 347» — короткая аркада о вечерней смене омской маршрутки.
             Любинский проспект, Ленинградский мост и Левый берег собраны в один
-            непрерывный маршрут, а вечер — в три рейса с автопарком между ними.
+            непрерывный маршрут одного вечернего рейса.
             Механика, визуал и звук выросли из одной идеи: город — это люди,
             которых нужно довезти домой.
           </p>
           <p class="modal__text">
             В салоне — 24 пассажира со своими именами, репликами и остановками.
-            На дороге — трамвай, перекрытие, светофор, ветер и пассажирке плохо:
+            На дороге — 20 ситуаций: трамвай, перекрытие, светофор, ветер, таксист, снегоуборщик, собака, пассажиры и другие:
             два варианта, видимая цена и последствия в газете. Игра ставится
             на телефон как PWA и работает офлайн.
           </p>

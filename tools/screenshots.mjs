@@ -54,6 +54,7 @@ await page.waitForTimeout(900);
 await page.evaluate(() => {
   const app = window.__OMSK__;
   const s = app.model.state;
+  s.eventPlan = ['tram'];
   s.z = 24_000;
   s.speed = 50;
   s.phase = 'driving';
@@ -98,15 +99,17 @@ await page.evaluate(() => {
     {
       id: 9001, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 900,
       speed: 48, kind: 'hatch', color: 0, len: 165, height: 76, hit: false,
-      blink: 0, laneChangeIn: 9, wobble: 0,
+      blink: 0, laneChangeIn: 9, wobble: 0, honkCooldown: 0,
     },
     {
       id: 9002, lane: 2, laneFrom: 2, laneTo: 2, laneT: 1, z: s.z + 1600,
       speed: 50, kind: 'gazelle', color: 2, len: 250, height: 100, hit: false,
-      blink: 0, laneChangeIn: 9, wobble: 2,
+      blink: 0, laneChangeIn: 9, wobble: 2, honkCooldown: 0,
     },
   ];
   document.getElementById('toasts')?.replaceChildren();
+  app.scene.effects.texts.length = 0;
+  app.scene.effects.shards.length = 0;
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '0';
   const hint = document.getElementById('hint');
@@ -136,15 +139,17 @@ await page.evaluate(() => {
     {
       id: 9003, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 760,
       speed: 50, kind: 'car', color: 3, len: 190, height: 82, hit: false,
-      blink: 0, laneChangeIn: 9, wobble: 0,
+      blink: 0, laneChangeIn: 9, wobble: 0, honkCooldown: 0,
     },
     {
       id: 9004, lane: 2, laneFrom: 2, laneTo: 2, laneT: 1, z: s.z + 1430,
       speed: 44, kind: 'hatch', color: 4, len: 165, height: 76, hit: false,
-      blink: 0, laneChangeIn: 9, wobble: 3,
+      blink: 0, laneChangeIn: 9, wobble: 3, honkCooldown: 0,
     },
   ];
   document.getElementById('toasts')?.replaceChildren();
+  app.scene.effects.texts.length = 0;
+  app.scene.effects.shards.length = 0;
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '';
   const hint = document.getElementById('hint');
@@ -154,41 +159,10 @@ await page.evaluate(() => {
 await page.waitForTimeout(700);
 await page.screenshot({ path: path.join(out, '03-bridge.png') });
 
-// Автопарк после первого рейса.
+// Итоговая газета одного рейса.
+// Итоговая газета одного рейса.
 await page.evaluate(() => {
   const app = window.__OMSK__;
-  const s = app.model.state;
-  s.phase = 'arrived';
-  s.delivered = 22;
-  s.totalWaiting = 24;
-  s.money = 2140;
-  s.condition = 78;
-  s.reputation = 70;
-  s.timeLeft = 72;
-  s.runTime = 252;
-  s.stopsServed = 6;
-  s.perfectStops = 4;
-  s.stopsMissed = 0;
-  s.complaintList = [];
-  s.leftBehind = 0;
-  s.onboard = 0;
-  s.onboardList = [];
-  s.deliveredList = s.queues.flat().filter((p) => p.named).slice(0, 3);
-  app.result();
-});
-await page.waitForTimeout(750);
-await page.screenshot({ path: path.join(out, '08-garage.png') });
-await page.click('#btn-drive');
-await page.waitForTimeout(500);
-
-// Финал: газета за всю смену (третий рейс).
-await page.evaluate(() => {
-  const app = window.__OMSK__;
-  const shift = app.shift;
-  if (shift) {
-    shift.run = 2;
-    shift.results = shift.results.slice(0, 2);
-  }
   const s = app.model.state;
   s.phase = 'arrived';
   s.delivered = 23;
@@ -254,7 +228,7 @@ await mp.evaluate(() => {
     {
       id: 9005, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 1100,
       speed: 46, kind: 'car', color: 1, len: 190, height: 82, hit: false,
-      blink: 0, laneChangeIn: 9, wobble: 0,
+      blink: 0, laneChangeIn: 9, wobble: 0, honkCooldown: 0,
     },
   ];
   document.getElementById('toasts')?.replaceChildren();
