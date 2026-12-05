@@ -1,0 +1,861 @@
+/* ============================================================
+   Единый мультяшный язык интерфейса:
+   плотные плашки, толстый контур, жёсткая офсетная тень.
+   ============================================================ */
+
+.hud__route,
+.hud__clock,
+.hud__stats {
+  border: 2px solid rgba(246, 239, 223, 0.9);
+  border-radius: 12px;
+  background: #0a111a;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38);
+  backdrop-filter: none;
+}
+
+.hud__route {
+  padding: 8px 13px 8px 8px;
+}
+
+.plate {
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.hud__progress-line {
+  height: 4px;
+  border: 2px solid rgba(246, 239, 223, 0.82);
+  background: #0a111a;
+}
+
+.hud__progress-line i {
+  box-shadow: none;
+}
+
+.hud__dots i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--paper);
+  background: var(--ink);
+}
+
+.hud__dots i.is-passed {
+  background: var(--yellow);
+  border-color: var(--ink);
+}
+
+.hud__dots i.is-missed {
+  background: var(--red);
+  border-color: var(--ink);
+}
+
+.hud__dots i.is-next {
+  box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.35);
+}
+
+.pausebtn {
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--paper);
+  border-radius: 11px;
+  background: #0a111a;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  backdrop-filter: none;
+}
+
+.speedo {
+  border: 3px solid var(--paper);
+  background: #0a111a;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.4);
+  filter: none;
+}
+
+.speedo__track {
+  stroke: rgba(246, 239, 223, 0.2);
+}
+
+.speedo__fill {
+  stroke: var(--yellow);
+}
+
+.combo {
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.42);
+}
+
+.combo b {
+  color: var(--ink);
+}
+
+.combo em {
+  color: rgba(8, 14, 22, 0.62);
+}
+
+.toast {
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.42);
+  backdrop-filter: none;
+}
+
+.toast::before {
+  width: 5px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.toast--good::before { background: var(--teal); }
+.toast--bad::before { background: var(--red); }
+
+.tutorial__card {
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.45);
+  backdrop-filter: none;
+}
+
+.tutorial__num {
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.tutorial__copy p {
+  color: rgba(8, 14, 22, 0.66);
+}
+
+.tutorial__skip {
+  color: rgba(8, 14, 22, 0.55);
+  font-weight: 800;
+}
+
+.tutorial__skip:hover {
+  color: var(--ink);
+}
+
+.touch__btn,
+.touch__brake {
+  border: 3px solid var(--paper);
+  background: #0a111a;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.42);
+  backdrop-filter: none;
+}
+
+.touch__btn span {
+  color: var(--yellow);
+}
+
+.touch__btn:active,
+.touch__btn.is-down {
+  border-color: var(--ink);
+  background: var(--yellow);
+}
+
+.touch__btn:active span,
+.touch__btn.is-down span {
+  color: var(--ink);
+}
+
+.touch__brake {
+  border-color: var(--red);
+  background: #2a1110;
+}
+
+.touch__brake:active,
+.touch__brake.is-down {
+  border-color: var(--paper);
+  background: var(--red);
+}
+
+.touch__brake:active span,
+.touch__brake.is-down span {
+  color: var(--ink);
+}
+
+.location {
+  padding: 12px 24px 11px;
+  border: 3px solid var(--ink);
+  border-top: 8px solid var(--yellow);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.42);
+  color: var(--ink);
+}
+
+.location span {
+  color: var(--ink);
+  font-size: clamp(15px, 1.5vw, 22px);
+}
+
+.location strong {
+  color: rgba(8, 14, 22, 0.58);
+}
+
+.chip {
+  border: 2px solid rgba(246, 239, 223, 0.82);
+  background: #0a111a;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.38);
+  backdrop-filter: none;
+}
+
+.chip:hover {
+  border-color: var(--yellow);
+  background: #111b27;
+}
+
+.btn {
+  border: 2px solid transparent;
+  border-radius: 10px;
+}
+
+.btn--primary {
+  border-color: var(--ink);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4);
+}
+
+.btn--primary:hover {
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+  transform: translate(-1px, -1px);
+}
+
+.btn--ghost {
+  border: 2px solid rgba(246, 239, 223, 0.6);
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.28);
+}
+
+.btn--ghost:hover {
+  border-color: var(--paper);
+  color: var(--paper);
+  background: rgba(246, 239, 223, 0.06);
+}
+
+.btn--quiet {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.ticket {
+  border: 2px solid var(--ink);
+  box-shadow: 9px 9px 0 rgba(0, 0, 0, 0.45);
+}
+
+.loader__plate {
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+}
+
+.loader__bar {
+  border: 2px solid var(--paper);
+  background: #0a111a;
+}
+
+/* ---------- модалки как бумажные бланки ---------- */
+
+.modal {
+  background: rgba(4, 8, 13, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.modal__panel {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(246, 239, 223, 0.25);
+}
+
+.modal__panel h2 {
+  color: var(--ink);
+}
+
+.modal__text {
+  color: rgba(8, 14, 22, 0.7);
+}
+
+.modal__fine {
+  color: rgba(8, 14, 22, 0.48);
+}
+
+.modal__close {
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.modal__close:hover {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.modal--sheet .modal__panel {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.modal--sheet .eyebrow {
+  color: #a23c2b;
+}
+
+.modal--sheet .modal__text {
+  color: rgba(8, 14, 22, 0.7);
+}
+
+.modal--sheet .modal__fine {
+  color: rgba(8, 14, 22, 0.48);
+}
+
+.modal--sheet .modal__close {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.modal--sheet .btn--ghost,
+.modal .btn--ghost {
+  border-color: var(--ink);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: 3px 3px 0 rgba(8, 14, 22, 0.25);
+}
+
+.modal--sheet .btn--ghost:hover,
+.modal .btn--ghost:hover {
+  border-color: var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.modal .btn--quiet {
+  color: rgba(8, 14, 22, 0.6);
+}
+
+.modal .btn--quiet:hover {
+  color: var(--ink);
+}
+
+.howto {
+  border: 2px solid var(--ink);
+  background: #fffaf0;
+  box-shadow: 3px 3px 0 rgba(8, 14, 22, 0.18);
+}
+
+.howto h3 {
+  color: var(--ink);
+}
+
+.howto p {
+  color: rgba(8, 14, 22, 0.62);
+}
+
+.howto__art {
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+}
+
+.howto__rules {
+  border-top: 2px dashed rgba(8, 14, 22, 0.3);
+}
+
+.switch {
+  border: 2px solid var(--ink);
+  background: #fffaf0;
+  font-weight: 800;
+}
+
+.switch i {
+  border: 2px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.switch input:checked + i {
+  background: var(--teal);
+}
+
+.salon-person__badge {
+  border: 2px solid var(--ink);
+}
+
+.salon-person.is-next {
+  background: rgba(245, 196, 81, 0.18);
+  box-shadow: -4px 0 0 var(--yellow);
+}
+
+.salon-person__to {
+  color: #0d5d57;
+}
+
+/* ---------- автопарк как наряд-заказ ---------- */
+
+.garage {
+  position: relative;
+  padding-top: calc(clamp(22px, 3.4vw, 38px) + 12px);
+  border: 3px solid var(--ink);
+  border-radius: 15px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.garage::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12px;
+  border-bottom: 3px solid var(--ink);
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 11px, var(--yellow) 11px 22px);
+}
+
+.garage__head h2 {
+  color: var(--ink);
+}
+
+.garage__plate {
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.garage .eyebrow {
+  color: #a23c2b;
+}
+
+.garage__meta,
+.garage__lead {
+  color: rgba(8, 14, 22, 0.62);
+}
+
+.garage__alert {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 2px solid var(--ink);
+  border-left: 8px solid var(--red);
+  border-radius: 6px;
+  background: #fde3dc;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.garage__stats {
+  border-top: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+}
+
+.garage__stats span {
+  color: rgba(8, 14, 22, 0.55);
+}
+
+.garage__stats b {
+  color: var(--ink);
+}
+
+.garage__stats div + div {
+  border-left: 2px solid rgba(8, 14, 22, 0.18);
+}
+
+.garage__upgrades .upgrade {
+  border: 2px solid var(--ink);
+  background: #fffaf0;
+  box-shadow: 3px 3px 0 rgba(8, 14, 22, 0.2);
+}
+
+.upgrade.is-owned {
+  border-color: var(--ink);
+  background: #e6f2ee;
+}
+
+.upgrade.is-locked {
+  opacity: 0.62;
+}
+
+.upgrade__icon {
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.upgrade__copy h3 {
+  color: var(--ink);
+}
+
+.upgrade__copy p {
+  color: rgba(8, 14, 22, 0.6);
+}
+
+.upgrade__buy {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--yellow);
+  box-shadow: 2px 2px 0 rgba(8, 14, 22, 0.35);
+}
+
+.upgrade__buy:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--red);
+  color: var(--paper);
+}
+
+.upgrade__buy:disabled {
+  border-color: rgba(8, 14, 22, 0.28);
+  background: transparent;
+  color: rgba(8, 14, 22, 0.4);
+  box-shadow: none;
+}
+
+.upgrade.is-owned .upgrade__buy {
+  border-color: var(--teal);
+  color: #237a72;
+}
+
+.garage__foot {
+  border-top: 2px dashed rgba(8, 14, 22, 0.3);
+}
+
+#garage-preview {
+  color: rgba(8, 14, 22, 0.56);
+}
+
+.garage__foot .btn--primary {
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.garage__foot .btn--primary:hover {
+  background: var(--yellow-2);
+}
+
+/* ---------- итоги: та же бумага, но газетная ---------- */
+
+.paper {
+  border: 2px solid var(--ink);
+  box-shadow: 14px 14px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+}
+
+.paper__actions .btn--primary {
+  box-shadow: 3px 3px 0 rgba(8, 14, 22, 0.35);
+}
+
+@media (max-width: 520px) {
+  .hud__route,
+  .hud__clock,
+  .hud__stats {
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+  }
+  .toast {
+    font-size: 10px;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
+  }
+  .modal__panel {
+    border-width: 2px;
+    box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+  }
+  .garage {
+    padding-top: 30px;
+    border-width: 2px;
+    box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.45);
+  }
+  .garage::before {
+    height: 9px;
+  }
+  .garage__foot {
+    background: var(--paper);
+    border-top-color: rgba(8, 14, 22, 0.25);
+  }
+}
+
+/* Автопарк: карточка всегда помещается в экран, прокручиваются только покупки. */
+.garage__wrap {
+  place-items: center;
+}
+
+.garage {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 28px);
+}
+
+.garage__head,
+.garage__meta,
+.garage__alert,
+.garage__stats,
+.garage__lead {
+  flex: 0 0 auto;
+}
+
+.garage__upgrades {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 4px 2px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.garage__foot {
+  position: static;
+  flex: 0 0 auto;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 2px dashed rgba(8, 14, 22, 0.3);
+  background: transparent;
+  box-shadow: none;
+}
+
+.upgrade__buy:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+@media (max-width: 520px) {
+  .garage {
+    max-height: calc(100dvh - 20px);
+  }
+  .garage__upgrades {
+    padding-bottom: 2px;
+  }
+  .garage__foot {
+    margin: 10px 0 0;
+    padding: 10px 0 0;
+    background: transparent;
+  }
+}
+
+/* Загрузка как бумажная путёвка */
+.loader {
+  position: relative;
+  width: min(360px, 80vw);
+  padding: 34px 24px 22px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.loader::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 11px;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 11px 11px 0 0;
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 10px, var(--yellow) 10px 20px);
+}
+
+.loader__plate {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.loader__name {
+  color: var(--ink);
+}
+
+.loader__bar {
+  height: 7px;
+  border: 2px solid var(--ink);
+  background: #e5d9c2;
+}
+
+.loader__bar i {
+  background: var(--teal);
+}
+
+.loader__note {
+  color: rgba(8, 14, 22, 0.55);
+}
+
+/* Кнопки на тёмном меню тоже получают объём */
+.screen--menu .btn--primary {
+  box-shadow: 6px 6px 0 rgba(246, 239, 223, 0.22);
+}
+
+.screen--menu .btn--primary:hover {
+  box-shadow: 7px 7px 0 rgba(246, 239, 223, 0.28);
+}
+
+.screen--menu .btn--ghost {
+  box-shadow: 5px 5px 0 rgba(246, 239, 223, 0.14);
+}
+
+/* Заголовки не слипаются */
+.garage__head h2,
+.event__head h2 {
+  letter-spacing: -0.032em;
+  word-spacing: 0.06em;
+}
+
+/* Внутренний скролл автопарка заметен */
+.garage__upgrades {
+  background:
+    linear-gradient(var(--paper) 30%, rgba(246, 239, 223, 0)),
+    linear-gradient(rgba(246, 239, 223, 0), var(--paper) 70%) 0 100%,
+    radial-gradient(farthest-side at 50% 0, rgba(8, 14, 22, 0.16), transparent),
+    radial-gradient(farthest-side at 50% 100%, rgba(8, 14, 22, 0.16), transparent) 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 24px, 100% 24px, 100% 8px, 100% 8px;
+  background-attachment: local, local, scroll, scroll;
+}
+
+.settings__actions .btn {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(8, 14, 22, 0.22);
+}
+
+.event__choice em {
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .loader {
+    width: min(320px, 84vw);
+    padding: 28px 18px 18px;
+  }
+  .loader__plate {
+    width: 72px;
+    height: 52px;
+    font-size: 23px;
+  }
+  .event__choice em {
+    font-size: 11px;
+  }
+}
+
+/* Инструкция: рисунки читаются на бумаге */
+.howto__art {
+  border: 2px solid var(--ink);
+  background: #fffaf0;
+}
+
+.howto__art::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(8, 14, 22, 0.35) 0 8px, transparent 8px 16px);
+}
+
+.howto__van {
+  position: relative;
+  z-index: 1;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.howto__arrow {
+  z-index: 1;
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.howto__arrow--down {
+  color: var(--red);
+}
+
+.howto__brake {
+  border: 3px solid var(--ink);
+  background: var(--red);
+  color: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.howto__people {
+  color: var(--ink);
+  text-shadow: 2px 2px 0 var(--yellow);
+}
+
+.howto p,
+.howto__rules p {
+  font-size: 12px;
+}
+
+.hud__hint {
+  padding: 5px 10px;
+  border: 2px solid rgba(246, 239, 223, 0.38);
+  border-radius: 8px;
+  background: #0a111a;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.32);
+  color: rgba(246, 239, 223, 0.72);
+}
+
+.hud__hint kbd {
+  border: 1px solid rgba(246, 239, 223, 0.45);
+  background: #111b27;
+}
+
+/* Итоги на телефоне: меньше полей, больше видно */
+@media (max-width: 520px) {
+  .result__wrap {
+    padding: 10px 8px calc(16px + var(--safe-b));
+    place-items: start center;
+  }
+  .paper {
+    padding: 18px 14px 16px;
+    transform: none;
+    animation: none;
+  }
+  .paper h3 {
+    font-size: clamp(26px, 8.4vw, 34px);
+  }
+  .paper__sub {
+    font-size: 11px;
+  }
+  .paper__body {
+    margin: 16px 0 14px;
+    padding: 13px 0;
+  }
+  .paper__stats {
+    gap: 8px 0;
+  }
+  .paper__people {
+    gap: 12px;
+  }
+  .paper__actions {
+    margin-top: 16px;
+    padding-top: 13px;
+  }
+  .paper__stamp {
+    bottom: 64px;
+  }
+  .modal__actions .btn--quiet {
+    border: 2px solid rgba(8, 14, 22, 0.26);
+    background: #fffaf0;
+    color: var(--ink);
+    box-shadow: 2px 2px 0 rgba(8, 14, 22, 0.18);
+  }
+}
+
+.modal .btn--quiet,
+.paper__actions .btn--quiet {
+  border: 2px solid rgba(8, 14, 22, 0.24);
+  background: #fffaf0;
+  color: var(--ink);
+  box-shadow: 2px 2px 0 rgba(8, 14, 22, 0.18);
+}
+
+.modal .btn--quiet:hover,
+.paper__actions .btn--quiet:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--yellow);
+}

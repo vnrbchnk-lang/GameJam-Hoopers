@@ -1,6 +1,6 @@
 import { ROUTE, districtAt } from './route';
 import { buildRoster, requestLine, rosterTotal } from './passengers';
-import { SIDE_EVENTS } from './events';
+import { eventById, planEvents } from './events';
 import type {
   EventEffect,
   GameEvent,
@@ -43,6 +43,8 @@ const DEFAULT_OPTIONS: Required<RunOptions> = {
   trafficMul: 1,
   damageMul: 1,
   events: true,
+  runIndex: 0,
+  eventDecisionTime: EVENT_DECISION_TIME,
   label: '',
 };
 
@@ -137,6 +139,7 @@ export class GameModel {
       requestsServed: 0,
       requestsFailed: 0,
       pendingEvent: null,
+      eventPlan: planEvents(seed, this.opts.runIndex ?? 0),
       doneEvents: [],
       eventLog: [],
       nextStop: firstStop,
@@ -184,7 +187,8 @@ export class GameModel {
       const pending = s.pendingEvent;
       if (pending) {
         pending.t += dt;
-        if (pending.t >= pending.duration) this.resolveEvent(0, true);
+        // duration 0 — режим доступности «без таймера»: ждём решения игрока.
+        if (pending.duration > 0 && pending.t >= pending.duration) this.resolveEvent(0, true);
       }
       return s.events;
     }
@@ -396,14 +400,23 @@ export class GameModel {
   private checkSideEvents(): boolean {
     if (!this.opts.events) return false;
     const s = this.state;
-    for (const def of SIDE_EVENTS) {
-      if (s.doneEvents.includes(def.id)) continue;
+    for (const id of s.eventPlan) {
+      const def = eventById(id);
+      if (!def || s.doneEvents.includes(def.id)) continue;
       if (s.z < def.at) continue;
       if (s.z > def.at + EVENT_WINDOW) {
         s.doneEvents.push(def.id);
         continue;
       }
       if (def.requiresOnboard && s.onboardList.length < def.requiresOnboard) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
+      if (def.minReputation !== undefined && s.reputation < def.minReputation) {
+        s.doneEvents.push(def.id);
+        continue;
+      }
+      if (def.maxReputation !== undefined && s.reputation > def.maxReputation) {
         s.doneEvents.push(def.id);
         continue;
       }
@@ -415,7 +428,7 @@ export class GameModel {
         visual: def.visual,
         choices: def.choices,
         t: 0,
-        duration: EVENT_DECISION_TIME,
+        duration: Math.max(0, this.opts.eventDecisionTime),
       };
       s.pendingEvent = event;
       s.phase = 'event';
@@ -431,7 +444,7 @@ export class GameModel {
     const s = this.state;
     const pending = s.pendingEvent;
     if (!pending) return s.events;
-    const def = SIDE_EVENTS.find((e) => e.id === pending.defId);
+    const def = eventById(pending.defId);
     const choice = pending.choices[clamp(index, 0, pending.choices.length - 1)];
     if (!def || !choice) return s.events;
 

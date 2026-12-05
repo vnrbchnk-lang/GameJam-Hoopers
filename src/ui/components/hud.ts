@@ -1,0 +1,104 @@
+import type { DistrictDef, GameState, RouteDef } from '../../game/types';
+import { districtAt } from '../../game/route';
+import { clamp, formatClock, formatMeters, formatTime } from '../../utils/math';
+import { el, svgEl } from '../dom';
+
+interface HudHooks {
+  onDistrict: (district: DistrictDef) => void;
+  isSalonOpen: () => boolean;
+  renderSalon: () => void;
+}
+
+/** Верхняя панель рейса: остановка, таймер, спидометр, состояние, салон. */
+export class Hud {
+  private readonly hooks: HudHooks;
+  private readonly stop = el('hud-stop');
+  private readonly distance = el('hud-distance');
+  private readonly exit = el('hud-exit');
+  private readonly time = el('hud-time');
+  private readonly timerFill = el('hud-timer-fill');
+  private readonly timerLabel = el('hud-timer-label');
+  private readonly speedoValue = el('speedo-value');
+  private readonly speedoFill = svgEl<SVGCircleElement>('speedo-fill');
+  private readonly seats = el('hud-seats');
+  private readonly condition = el('hud-condition');
+  private readonly money = el('hud-money');
+  private readonly reputation = el('hud-reputation');
+  private readonly progress = el('hud-progress-fill');
+  private readonly dots = el('hud-progress-dots');
+  private readonly district = el('hud-district');
+  private readonly salonButton = el('btn-salon');
+  private readonly combo = el('combo');
+  private lastDistrict = '';
+  private lastSalonSignature = '';
+
+  constructor(hooks: HudHooks) {
+    this.hooks = hooks;
+  }
+
+  buildDots(route: RouteDef): void {
+    this.dots.innerHTML = '';
+    for (const stop of route.stops) {
+      const dot = document.createElement('i');
+      dot.title = stop.name;
+      this.dots.appendChild(dot);
+    }
+  }
+
+  reset(): void {
+    this.lastDistrict = '';
+    this.lastSalonSignature = '';
+  }
+
+  update(state: GameState, route: RouteDef, runDuration: number): void {
+    const stop = route.stops[clamp(state.nextStop, 0, route.stops.length - 1)] ?? route.stops[0];
+    const dist = Math.max(0, stop.at - state.z);
+    this.stop.textContent = stop.name;
+    this.distance.textContent = formatMeters(dist);
+    const exits = state.onboardList.filter((p) => p.to === state.nextStop).length;
+    this.exit.textContent = exits > 0 ? `выходят ${exits}` : '';
+    this.exit.classList.toggle('is-on', exits > 0);
+    this.time.textContent = formatClock(state.clock);
+    this.timerLabel.textContent = formatTime(state.timeLeft);
+    const kmh = Math.round(state.speed);
+    this.speedoValue.textContent = String(kmh);
+    this.speedoValue.style.color = state.speed <= 30 ? 'var(--teal)' : 'var(--paper)';
+    this.speedoFill.style.strokeDasharray = `${clamp(kmh / 90, 0, 1) * 75} 100`;
+    this.timerFill.style.width = `${clamp((state.timeLeft / runDuration) * 100, 0, 100)}%`;
+    this.timerFill.style.background = state.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
+    this.seats.textContent = `${state.onboard}/${route.capacity}`;
+    this.salonButton.classList.toggle('is-highlight', state.tutorial === 3 && !state.tutorialDone);
+    const salonSig = `${state.onboard}:${state.nextStop}:${state.onboardList.map((p) => p.id).join(',')}`;
+    if (salonSig !== this.lastSalonSignature) {
+      this.lastSalonSignature = salonSig;
+      if (this.hooks.isSalonOpen()) this.hooks.renderSalon();
+    }
+    this.condition.textContent = String(Math.round(state.condition));
+    this.condition.style.color = state.condition < 35 ? 'var(--red-2)' : '';
+    this.money.textContent = Math.round(state.money).toLocaleString('ru-RU');
+    this.reputation.textContent = String(Math.round(state.reputation));
+    this.reputation.style.color = state.reputation < 40 ? 'var(--red-2)' : '';
+    this.progress.style.width = `${clamp((state.z / route.finalAt) * 100, 0, 100)}%`;
+    this.district.textContent = districtAt(state.z).name;
+    if (state.combo > 1) {
+      this.combo.classList.add('is-on');
+      const b = this.combo.querySelector('b');
+      if (b) b.textContent = String(state.combo);
+    } else {
+      this.combo.classList.remove('is-on');
+    }
+    const dots = this.dots.children;
+    for (let i = 0; i < dots.length; i += 1) {
+      const dot = dots[i] as HTMLElement;
+      dot.className = '';
+      if (state.served[i]) dot.classList.add('is-passed');
+      else if (state.missed[i]) dot.classList.add('is-missed');
+      else if (i === state.nextStop) dot.classList.add('is-next');
+    }
+    const d = districtAt(state.z);
+    if (d.id !== this.lastDistrict) {
+      this.lastDistrict = d.id;
+      if (state.runTime > 1) this.hooks.onDistrict(d);
+    }
+  }
+}

@@ -1,13 +1,27 @@
 import type { EndingId, ShiftState, UpgradeId } from '../game/shift';
 
+/**
+ * Схема локального сейва.
+ *
+ * Формат версионируется: любое изменение структуры увеличивает `SAVE_VERSION`
+ * и добавляет миграцию в `migrations.ts`. Читатель обязан пережить битые данные
+ * и не ронять игру — localStorage может содержать что угодно.
+ */
+
+export const SAVE_VERSION = 3;
+export const SAVE_KEY = 'omsk347.save.v3';
+export const LEGACY_KEYS = ['omsk347.save.v2', 'omsk347.save.v1'] as const;
+
 export interface Settings {
   music: boolean;
   sfx: boolean;
   calm: boolean;
+  /** Автоматическое решение события по таймеру. Отключено — ждём игрока. */
+  eventTimer: boolean;
 }
 
 export interface SaveData {
-  version: 3;
+  version: number;
   bestScore: number;
   bestStars: number;
   bestDelivered: number;
@@ -19,21 +33,17 @@ export interface SaveData {
   bestShiftStars: number;
   shifts: number;
   /** Собранные концовки смен: legend, steady, survivor, failed. */
-  endings: string[];
+  endings: EndingId[];
   /** Незакрытая смена: чекпоинт на старте рейса и после автопарка. */
   activeShift: ShiftState | null;
   settings: Settings;
 }
 
-const KEY = 'omsk347.save.v3';
-const KEY_V2 = 'omsk347.save.v2';
-const KEY_V1 = 'omsk347.save.v1';
-
-const UPGRADE_IDS: UpgradeId[] = ['repair', 'tires', 'thermos', 'salon', 'debt'];
-const ENDING_IDS: EndingId[] = ['legend', 'steady', 'survivor', 'failed'];
+export const UPGRADE_IDS: UpgradeId[] = ['repair', 'tires', 'thermos', 'salon', 'debt'];
+export const ENDING_IDS: EndingId[] = ['legend', 'steady', 'survivor', 'failed'];
 
 const DEFAULTS: SaveData = {
-  version: 3,
+  version: SAVE_VERSION,
   bestScore: 0,
   bestStars: 0,
   bestDelivered: 0,
@@ -46,26 +56,19 @@ const DEFAULTS: SaveData = {
   shifts: 0,
   endings: [],
   activeShift: null,
-  settings: { music: true, sfx: true, calm: false },
+  settings: { music: true, sfx: true, calm: false, eventTimer: true },
 };
 
-function storage(): Storage | null {
-  try {
-    const s = window.localStorage;
-    const k = '__omsk_test__';
-    s.setItem(k, '1');
-    s.removeItem(k);
-    return s;
-  } catch {
-    return null;
-  }
+export function freshSave(): SaveData {
+  return {
+    ...DEFAULTS,
+    endings: [],
+    activeShift: null,
+    settings: { ...DEFAULTS.settings },
+  };
 }
 
-function fresh(): SaveData {
-  return { ...DEFAULTS, endings: [], activeShift: null, settings: { ...DEFAULTS.settings } };
-}
-
-function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+export function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.min(max, Math.max(min, value))
     : fallback;
@@ -86,7 +89,7 @@ function validRun(value: unknown): value is ShiftState['results'][number] {
  * Проверяем сохранённую смену перед восстановлением: битый или
  * частичный localStorage не должен ронять игру и терять весь профиль.
  */
-function validShift(value: unknown): ShiftState | null {
+export function validShift(value: unknown): ShiftState | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
   if (typeof raw.seed !== 'number' || !Number.isFinite(raw.seed)) return null;
@@ -113,57 +116,37 @@ function validShift(value: unknown): ShiftState | null {
   };
 }
 
-function parse(raw: string): SaveData {
-  const parsed = JSON.parse(raw) as Partial<SaveData> & {
+/** Разобрать объект сейва из любого источника: localStorage или импорта. */
+export function parseSave(value: unknown): SaveData {
+  const parsed = (value && typeof value === 'object' ? value : {}) as Partial<SaveData> & {
     endings?: unknown;
     activeShift?: unknown;
+    settings?: Partial<Settings> | null;
   };
   const endings = Array.isArray(parsed.endings)
-    ? parsed.endings.filter((e): e is string => typeof e === 'string')
+    ? parsed.endings.filter((e): e is EndingId => ENDING_IDS.includes(e as EndingId))
     : [];
   return {
-    ...fresh(),
+    ...freshSave(),
     ...parsed,
-    version: 3,
+    version: SAVE_VERSION,
+    bestScore: Math.round(clampNumber(parsed.bestScore, 0, 1_000_000_000, 0)),
+    bestStars: Math.round(clampNumber(parsed.bestStars, 0, 3, 0)),
+    bestDelivered: Math.round(clampNumber(parsed.bestDelivered, 0, 10_000, 0)),
+    bestMoney: Math.round(clampNumber(parsed.bestMoney, 0, 100_000_000, 0)),
+    runs: Math.round(clampNumber(parsed.runs, 0, 1_000_000, 0)),
+    completed: Boolean(parsed.completed),
+    installed: Boolean(parsed.installed),
+    bestShiftScore: Math.round(clampNumber(parsed.bestShiftScore, 0, 1_000_000_000, 0)),
+    bestShiftStars: Math.round(clampNumber(parsed.bestShiftStars, 0, 3, 0)),
+    shifts: Math.round(clampNumber(parsed.shifts, 0, 1_000_000, 0)),
     endings: [...new Set(endings)],
     activeShift: validShift(parsed.activeShift),
-    settings: { ...DEFAULTS.settings, ...(parsed.settings ?? {}) },
+    settings: {
+      music: parsed.settings?.music !== false,
+      sfx: parsed.settings?.sfx !== false,
+      calm: parsed.settings?.calm === true,
+      eventTimer: parsed.settings?.eventTimer !== false,
+    },
   };
-}
-
-export function loadSave(): SaveData {
-  const s = storage();
-  if (!s) return fresh();
-  try {
-    const current = s.getItem(KEY);
-    if (current) return parse(current);
-    // Миграции: v2 и v1 сохраняют рекорды, настройки и собранные концовки.
-    for (const key of [KEY_V2, KEY_V1]) {
-      const old = s.getItem(key);
-      if (old) {
-        const migrated = parse(old);
-        writeSave(migrated);
-        return migrated;
-      }
-    }
-    return fresh();
-  } catch {
-    return fresh();
-  }
-}
-
-export function writeSave(data: SaveData): void {
-  const s = storage();
-  if (!s) return;
-  try {
-    s.setItem(KEY, JSON.stringify({ ...data, version: 3 }));
-  } catch {
-    /* переполнение или приватный режим — не критично */
-  }
-}
-
-export function resetSave(): SaveData {
-  const freshSave = fresh();
-  writeSave(freshSave);
-  return freshSave;
 }

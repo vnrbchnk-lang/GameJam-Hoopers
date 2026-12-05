@@ -1,5 +1,5 @@
 import './styles.css';
-import { App } from './app';
+import { App } from './ui/app';
 
 // Manifest только для http(s): в single-file релизе с диска он бессмысленен,
 // а WebKit на file:// ругается CORS-ошибкой.

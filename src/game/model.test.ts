@@ -456,6 +456,22 @@ describe('game model', () => {
     expect(m.state.phase === 'driving' || m.state.phase === 'failed').toBe(true);
   });
 
+  it('keeps the event card open without a timer when accessibility mode is on', () => {
+    const m = new GameModel(ROUTE, 42, { eventDecisionTime: 0 });
+    m.start();
+    const tram = SIDE_EVENTS.find((e) => e.id === 'tram');
+    m.state.z = tram?.at ?? 24_000;
+    m.state.speed = 50;
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(m.state.phase).toBe('event');
+    expect(m.state.pendingEvent?.duration).toBe(0);
+    step(m, 30);
+    expect(m.state.phase).toBe('event');
+    expect(m.state.pendingEvent?.defId).toBe('tram');
+  });
+
   it('charges condition and combo for the risky event choice', () => {
     const m = model();
     const closure = SIDE_EVENTS.find((e) => e.id === 'closure');

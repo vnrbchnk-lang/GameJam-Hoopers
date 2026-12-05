@@ -237,6 +237,79 @@ async function run(name, browserType, viewport, options = {}) {
     if (result.people < 1) throw new Error('истории пассажиров не попали в газету');
     if (!result.ended || result.runs !== 3) throw new Error('смена не завершилась после трёх рейсов');
 
+    // Быстрый рейс: отдельный режим без мета-смены и своя газета.
+    await page.click('#btn-result-menu');
+    await page.waitForTimeout(250);
+    await page.click('#btn-quick');
+    await page.waitForTimeout(600);
+    const quick = await page.evaluate(() => ({
+      game: document.getElementById('screen-game').classList.contains('is-active'),
+      shift: window.__OMSK__.shift,
+      mode: window.__OMSK__.app.mode,
+    }));
+    if (!quick.game || quick.shift !== null || quick.mode !== 'quick') {
+      throw new Error('быстрый рейс не стартовал отдельно от смены');
+    }
+    await page.click('#btn-pause');
+    await page.waitForTimeout(200);
+    await page.click('#btn-quit');
+    await page.waitForTimeout(600);
+    const quickResult = await page.evaluate(() => ({
+      result: document.getElementById('screen-result').classList.contains('is-active'),
+      kicker: document.getElementById('result-kicker').textContent,
+    }));
+    if (!quickResult.result || !quickResult.kicker.includes('РЕЙС')) {
+      throw new Error('итоги быстрого рейса не открылись');
+    }
+
+    // Сохранение файлом: экспорт и импорт прогресса.
+    await page.click('#btn-result-menu');
+    await page.waitForTimeout(250);
+    await page.click('#btn-settings');
+    await page.waitForTimeout(200);
+    await page.click('#btn-save-export');
+    await page.waitForTimeout(250);
+    const exported = await page.evaluate(() => document.getElementById('save-status')?.textContent ?? '');
+    if (!exported.includes('скачан')) throw new Error('экспорт сохранения не сработал');
+
+    const imported = {
+      version: 3,
+      bestScore: 4321,
+      bestStars: 2,
+      bestDelivered: 10,
+      bestMoney: 100,
+      runs: 5,
+      completed: true,
+      installed: false,
+      bestShiftScore: 0,
+      bestShiftStars: 0,
+      shifts: 0,
+      endings: ['legend'],
+      activeShift: null,
+      settings: { music: true, sfx: true, calm: false },
+    };
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.setInputFiles('#save-import', {
+      name: 'omsk-save.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ app: 'omsk347', kind: 'save', save: imported })),
+    });
+    await page.waitForFunction(
+      () => document.getElementById('save-status')?.textContent === 'Прогресс загружен.',
+      null,
+      { timeout: 4000 },
+    );
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('omsk347.save.v3') ?? '{}'));
+    if (stored.bestScore !== 4321 || stored.endings?.[0] !== 'legend') {
+      throw new Error('импорт сохранения не записал прогресс');
+    }
+    await page.click('#modal-settings [data-close="settings"]');
+    await page.waitForTimeout(200);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
+    const importedUi = await page.evaluate(() => document.getElementById('menu-best')?.textContent ?? '');
+    if (!/4\s321/.test(importedUi)) throw new Error('импортированный прогресс не пережил reload');
+
     const fps = await page.evaluate(
       () =>
         new Promise((resolve) => {

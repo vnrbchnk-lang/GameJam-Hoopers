@@ -82,11 +82,13 @@
               уворачивайся от ям и не дай маршрутке развалиться раньше конечной.
             </p>
             <div class="menu__actions reveal" style="--d: 0.36s">
-              <button id="btn-start" class="btn btn--primary" type="button">
-                <span>Начать смену</span>
+              <button id="btn-quick" class="btn btn--primary" type="button">
+                <span>Один рейс</span>
                 <kbd>Enter</kbd>
               </button>
-              <button id="btn-quick" class="btn btn--ghost" type="button">Один рейс</button>
+              <button id="btn-start" class="btn btn--ghost" type="button">
+                <span>Начать смену</span>
+              </button>
               <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
               <button id="btn-daily" class="btn btn--ghost btn--daily" type="button">
                 <span>Рейс дня</span>
@@ -94,7 +96,7 @@
               </button>
             </div>
             <p class="menu__note reveal" style="--d: 0.44s">
-              <span>3 рейса</span><span>6 остановок</span><span>клавиатура / тач</span>
+              <span>рейс ~4 мин</span><span>смена 3 рейса</span><span>клавиатура / тач</span>
             </p>
           </div>
 
@@ -143,7 +145,7 @@
             <div class="hud__clock">
               <span id="hud-time">18:40</span>
               <div class="hud__timer"><i id="hud-timer-fill"></i></div>
-              <span id="hud-timer-label">6:00</span>
+              <span id="hud-timer-label">5:00</span>
             </div>
 
             <div class="hud__stats">
@@ -351,7 +353,7 @@
           </div>
           <div class="howto__rules">
             <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
-            <p><b>Смена:</b> три рейса за вечер. Между ними — автопарк: ремонт, шины, термос и чистый салон. Состояние и репутация переходят из рейса в рейс, а финал зависит от всей смены.</p>
+            <p><b>Рейс или смена:</b> «Один рейс» — короткая сессия на ~4 минуты, с неё лучше начинать. «Смена» — три рейса с автопарком между ними: ремонт, шины, термос и чистый салон. Состояние и репутация переходят из рейса в рейс, а финал зависит от всей смены.</p>
             <p><b>События:</b> трамвай, перекрытие, ветер, пассажирке плохо. Выбирай <kbd>1</kbd> или <kbd>2</kbd>: спокойный путь стоит времени, быстрый — машины и репутации. Если молчать, диспетчер выберет спокойный.</p>
             <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца рейса. Пропущенная остановка — жалоба.</p>
             <p><b>Звёзды:</b> за пассажиров, состояние машины, запас времени и отсутствие жалоб. Подсказки — в HUD и на дороге.</p>
@@ -369,7 +371,9 @@
             <label class="switch"><span>Музыка</span><input id="set-music" type="checkbox" checked /><i></i></label>
             <label class="switch"><span>Звуки</span><input id="set-sfx" type="checkbox" checked /><i></i></label>
             <label class="switch"><span>Меньше тряски</span><input id="set-calm" type="checkbox" /><i></i></label>
+            <label class="switch"><span>Таймер выбора события</span><input id="set-event-timer" type="checkbox" checked /><i></i></label>
           </div>
+          <p class="modal__fine">Если выключить таймер, карточка события будет ждать решения без авто-выбора.</p>
           <div class="settings__actions">
             <button id="btn-fullscreen" class="btn btn--ghost" type="button">
               <span id="fullscreen-label">На весь экран</span>
@@ -377,6 +381,17 @@
             <button id="btn-install-settings" class="btn btn--ghost" type="button" hidden>
               Установить на телефон
             </button>
+          </div>
+          <div class="settings__save">
+            <p class="settings__save-title">Прогресс и перенос</p>
+            <div class="settings__save-actions">
+              <button id="btn-save-export" class="btn btn--ghost" type="button">Сохранить копию</button>
+              <button id="btn-save-import" class="btn btn--ghost" type="button">Загрузить копию</button>
+            </div>
+            <input id="save-import" type="file" accept="application/json,.json" hidden />
+            <p id="save-status" class="modal__fine" aria-live="polite">
+              Прогресс хранится в этом браузере бессрочно. Копия в файле перенесёт его на другое устройство.
+            </p>
           </div>
           <p class="modal__fine">Настройки сохраняются на этом устройстве.</p>
           <button class="btn btn--primary modal__cta" data-close="settings" type="button">Готово</button>

@@ -183,6 +183,7 @@ export function nextRunOptions(shift: ShiftState): RunOptions {
     trafficMul: plan.trafficMul,
     damageMul: tires ? 0.65 : 1,
     events: true,
+    runIndex: clamp(shift.run, 0, RUN_PLANS.length - 1),
     label: plan.label,
   };
 }

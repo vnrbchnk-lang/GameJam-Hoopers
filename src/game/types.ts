@@ -90,6 +90,10 @@ export interface RunOptions {
   damageMul?: number;
   /** Выключить события (для детерминированных тестов и скриншотов). */
   events?: boolean;
+  /** Номер рейса в смене: 0..2. Меняет набор событий на дороге. */
+  runIndex?: number;
+  /** Секунд на выбор в событии. 0 — без авто-решения, ждём игрока. */
+  eventDecisionTime?: number;
   label?: string;
 }
 
@@ -120,9 +124,16 @@ export interface SideEventDef {
   title: string;
   radio: string;
   prompt: string;
-  visual: 'tram' | 'barrier' | 'evac' | 'signal' | 'wind' | 'none';
+  visual: 'tram' | 'barrier' | 'evac' | 'signal' | 'wind' | 'crowd' | 'taxi' | 'rival' | 'fare' | 'snow' | 'none';
+  /** Всегда попадает в план рейса. Нужно для авторских якорей маршрута. */
+  always?: boolean;
+  /** На каких рейсах смены доступно событие: 0 — вечер, 1 — час пик, 2 — последний. */
+  runs?: number[];
   /** Сколько людей должно быть в салоне, чтобы событие случилось. */
   requiresOnboard?: number;
+  /** Условия по репутации в момент срабатывания. */
+  minReputation?: number;
+  maxReputation?: number;
   choices: EventChoice[];
 }
 
@@ -232,6 +243,8 @@ export interface GameState {
   requestsServed: number;
   requestsFailed: number;
   pendingEvent: PendingEvent | null;
+  /** Какие события выбраны на этот рейс: id в порядке маршрута. */
+  eventPlan: string[];
   doneEvents: string[];
   eventLog: EventLogEntry[];
   nextStop: number;
