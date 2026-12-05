@@ -62,6 +62,25 @@ export interface RadioLine {
   text: string;
 }
 
+export type TrafficLightPhase = 'red' | 'yellow' | 'green';
+
+/** Светофор на маршруте: позиция и сдвиг фазы, чтобы огни не мигали хором. */
+export interface TrafficLightDef {
+  id: string;
+  at: number;
+  offset: number;
+}
+
+export interface TrafficLightState {
+  id: string;
+  at: number;
+  phase: TrafficLightPhase;
+  /** Секунд до следующей фазы. */
+  left: number;
+  /** Машина уже пересекла линию — второй раз не штрафуем. */
+  passed: boolean;
+}
+
 export interface RouteDef {
   id: string;
   name: string;
@@ -72,6 +91,7 @@ export interface RouteDef {
   stops: StopDef[];
   districts: DistrictDef[];
   radio: RadioLine[];
+  lights: TrafficLightDef[];
   startClock: number;
   duration: number;
 }
@@ -99,8 +119,6 @@ export interface RunOptions {
 
 /** Последствия выбора в дорожном событии. */
 export interface EventEffect {
-  /** Короткая реплика диспетчера/пассажира после выбора. */
-  text: string;
   tone: 'good' | 'bad' | 'neutral';
   /** Секунды: отрицательное — потеря времени. */
   time?: number;
@@ -122,8 +140,6 @@ export interface SideEventDef {
   id: string;
   at: number;
   title: string;
-  radio: string;
-  prompt: string;
   visual: 'tram' | 'barrier' | 'evac' | 'signal' | 'wind' | 'crowd' | 'taxi' | 'rival' | 'fare' | 'snow' | 'none';
   /** Сколько людей должно быть в салоне, чтобы событие случилось. */
   requiresOnboard?: number;
@@ -136,8 +152,6 @@ export interface SideEventDef {
 export interface PendingEvent {
   defId: string;
   title: string;
-  radio: string;
-  prompt: string;
   visual: SideEventDef['visual'];
   choices: EventChoice[];
   /** Сколько секунд висит карточка до автоматического решения. */
@@ -228,7 +242,6 @@ export interface GameState {
   } | null;
   served: boolean[];
   missed: boolean[];
-  hinted: boolean[];
   boardedAt: number[];
   /** Очереди ожидающих на остановках. Опустошаются по мере посадки. */
   queues: Passenger[][];
@@ -246,12 +259,11 @@ export interface GameState {
   doneEvents: string[];
   eventLog: EventLogEntry[];
   nextStop: number;
-  tutorial: number;
-  tutorialDone: boolean;
   failure: string | null;
   arrivalT: number;
   traffic: TrafficCar[];
   hazards: Hazard[];
+  trafficLights: TrafficLightState[];
   radioShown: number;
   events: GameEvent[];
   seed: number;
@@ -262,6 +274,7 @@ export type GameEvent =
   | { type: 'lane'; lane: number }
   | { type: 'brake' }
   | { type: 'collision'; car: TrafficCar }
+  | { type: 'redLight'; light: TrafficLightState }
   | { type: 'honk'; car: TrafficCar; gap: number; ahead: boolean }
   | { type: 'pothole'; hazard: Hazard }
   | { type: 'ice' }
@@ -288,7 +301,6 @@ export type GameEvent =
   | { type: 'arrive' }
   | { type: 'fail'; reason: string }
   | { type: 'milestone'; z: number }
-  | { type: 'hint'; text: string };
 
 export interface ResultPerson {
   name: string;

@@ -99,10 +99,6 @@
   color: var(--ink);
 }
 
-.combo em {
-  color: rgba(8, 14, 22, 0.62);
-}
-
 .toast {
   border: 2px solid var(--ink);
   border-radius: 8px;
@@ -120,34 +116,6 @@
 
 .toast--good::before { background: var(--teal); }
 .toast--bad::before { background: var(--red); }
-
-.tutorial__card {
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.45);
-  backdrop-filter: none;
-}
-
-.tutorial__num {
-  border: 2px solid var(--ink);
-  border-radius: 9px;
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.tutorial__copy p {
-  color: rgba(8, 14, 22, 0.66);
-}
-
-.tutorial__skip {
-  color: rgba(8, 14, 22, 0.55);
-  font-weight: 800;
-}
-
-.tutorial__skip:hover {
-  color: var(--ink);
-}
 
 .touch__btn,
 .touch__brake {
@@ -569,20 +537,6 @@
   font-size: 12px;
 }
 
-.hud__hint {
-  padding: 5px 10px;
-  border: 2px solid rgba(246, 239, 223, 0.38);
-  border-radius: 8px;
-  background: #0a111a;
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.32);
-  color: rgba(246, 239, 223, 0.72);
-}
-
-.hud__hint kbd {
-  border: 1px solid rgba(246, 239, 223, 0.45);
-  background: #111b27;
-}
-
 /* Итоги на телефоне: меньше полей, больше видно */
 @media (max-width: 520px) {
   .result__wrap {
@@ -638,6 +592,57 @@
   border-color: var(--ink);
   color: var(--ink);
   background: var(--yellow);
+}
+
+/* ---------- компактное управление ---------- */
+
+.howto-grid--compact {
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 10px;
+  margin: 18px 0 14px;
+}
+
+.howto-grid--compact .howto {
+  display: block;
+  padding: 10px;
+  text-align: center;
+}
+
+.howto-grid--compact .howto__art {
+  grid-row: auto;
+  height: 48px;
+}
+
+.howto-grid--compact .howto h3 {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.howto__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 12px;
+  color: rgba(8, 14, 22, 0.66);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.howto__keys kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: #fffaf0;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
 }
 
 /* ---------- подсказка остановки ---------- */

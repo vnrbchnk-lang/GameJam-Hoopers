@@ -31,6 +31,7 @@ import { drawTrafficCar, drawVan } from './vehicles';
 import { drawSidewalkWalkers, drawStopBack, drawStopBay, drawStopPeople } from './people';
 import { drawSidewalkProps } from './props';
 import { drawEventProp } from './events';
+import { drawTrafficCrossings, drawTrafficSignals } from './lights';
 import { eventById } from '../game/events';
 
 /**
@@ -220,6 +221,8 @@ export class Scene {
       drawStopBay(ctx, x, state, i, pal, this.time, S);
     }
 
+    drawTrafficCrossings(ctx, state.trafficLights, state.z, playerX, w, S);
+
     // Машины и маршрутка — по полосам, снизу вверх.
     const renderables: { lane: number; draw: () => void }[] = [];
     for (const car of state.traffic) {
@@ -266,6 +269,9 @@ export class Scene {
     });
     renderables.sort((a, b) => a.lane - b.lane);
     for (const r of renderables) r.draw();
+
+    // Корпуса светофоров — поверх потока, чтобы огонь был виден.
+    drawTrafficSignals(ctx, state.trafficLights, state.z, playerX, w, this.time, S);
 
     // Тротуар: ларьки, деревья, урны и прохожие.
     drawSidewalkProps(ctx, w, state.z, playerX, state, pal, this.time, h - 2 * S, S);

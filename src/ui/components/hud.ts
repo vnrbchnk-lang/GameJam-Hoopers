@@ -3,6 +3,9 @@ import { districtAt } from '../../game/route';
 import { clamp, formatClock, formatMeters, formatTime } from '../../utils/math';
 import { el, svgEl } from '../dom';
 
+const EXIT_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10v16H5z"/><path d="M15 12h5"/><path d="m18 9 3 3-3 3"/></svg>';
+
 interface HudHooks {
   onDistrict: (district: DistrictDef) => void;
   isSalonOpen: () => boolean;
@@ -26,6 +29,7 @@ export class Hud {
   private readonly reputation = el('hud-reputation');
   private readonly progress = el('hud-progress-fill');
   private readonly dots = el('hud-progress-dots');
+  private readonly lightMarks = el('hud-lights');
   private readonly district = el('hud-district');
   private readonly salonButton = el('btn-salon');
   private readonly combo = el('combo');
@@ -34,6 +38,7 @@ export class Hud {
   private readonly brakeButton = document.getElementById('btn-brake');
   private lastDistrict = '';
   private lastSalonSignature = '';
+  private lastExitCount = -1;
 
   constructor(hooks: HudHooks) {
     this.hooks = hooks;
@@ -64,11 +69,20 @@ export class Hud {
       marker.append(dot, label);
       this.dots.appendChild(marker);
     }
+    this.lightMarks.innerHTML = '';
+    for (const light of route.lights) {
+      const mark = document.createElement('i');
+      mark.className = 'hud__light';
+      mark.title = 'светофор';
+      mark.style.left = `${Math.min(100, (light.at / route.finalAt) * 100)}%`;
+      this.lightMarks.appendChild(mark);
+    }
   }
 
   reset(): void {
     this.lastDistrict = '';
     this.lastSalonSignature = '';
+    this.lastExitCount = -1;
   }
 
   update(state: GameState, route: RouteDef, runDuration: number): void {
@@ -77,7 +91,10 @@ export class Hud {
     this.stop.textContent = stop.name;
     this.distance.textContent = formatMeters(dist);
     const exits = state.onboardList.filter((p) => p.to === state.nextStop).length;
-    this.exit.textContent = exits > 0 ? `выходят ${exits}` : '';
+    if (exits !== this.lastExitCount) {
+      this.lastExitCount = exits;
+      this.exit.innerHTML = exits > 0 ? `${exits}${EXIT_ICON}` : '';
+    }
     this.exit.classList.toggle('is-on', exits > 0);
     this.time.textContent = formatClock(state.clock);
     this.timerLabel.textContent = formatTime(state.timeLeft);
@@ -88,7 +105,6 @@ export class Hud {
     this.timerFill.style.width = `${clamp((state.timeLeft / runDuration) * 100, 0, 100)}%`;
     this.timerFill.style.background = state.timeLeft < 60 ? 'var(--red)' : 'var(--yellow)';
     this.seats.textContent = `${state.onboard}/${route.capacity}`;
-    this.salonButton.classList.toggle('is-highlight', state.tutorial === 3 && !state.tutorialDone);
     const salonSig = `${state.onboard}:${state.nextStop}:${state.onboardList.map((p) => p.id).join(',')}`;
     if (salonSig !== this.lastSalonSignature) {
       this.lastSalonSignature = salonSig;
@@ -115,6 +131,14 @@ export class Hud {
       if (state.served[i]) dot.classList.add('is-passed');
       else if (state.missed[i]) dot.classList.add('is-missed');
       else if (i === state.nextStop) dot.classList.add('is-next');
+    }
+    const lightMarks = this.lightMarks.children;
+    for (let i = 0; i < lightMarks.length; i += 1) {
+      const mark = lightMarks[i] as HTMLElement;
+      const light = state.trafficLights[i];
+      if (!light) continue;
+      mark.dataset.phase = light.phase;
+      mark.classList.toggle('is-passed', light.passed);
     }
     // Подсказка телом: к остановке — вниз, у остановки — тормоз.
     const laneReady = state.laneFloat > 1.55;

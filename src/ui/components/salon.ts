@@ -11,9 +11,7 @@ function salonRow(person: Passenger, route: RouteDef): HTMLElement {
   copy.className = 'salon-person__copy';
   const name = document.createElement('b');
   name.textContent = person.name;
-  const line = document.createElement('span');
-  line.textContent = person.line;
-  copy.append(name, line);
+  copy.append(name);
   const to = document.createElement('em');
   to.className = 'salon-person__to';
   to.textContent = route.stops[person.to]?.name ?? 'Конечная';
@@ -33,7 +31,7 @@ export function renderSalon(
   if (people.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'salon-empty';
-    empty.textContent = 'Салон пуст. Остановитесь у тротуара и посадите первых пассажиров.';
+    empty.textContent = 'Пусто';
     list.appendChild(empty);
   } else {
     for (const person of people) {
@@ -43,6 +41,6 @@ export function renderSalon(
     }
   }
   if (fine) {
-    fine.textContent = `Занято ${people.length} из ${route.capacity} мест. Ближайший выход — «${route.stops[state.nextStop]?.name ?? 'Левый берег'}».`;
+    fine.textContent = `${people.length}/${route.capacity} · выход: ${route.stops[state.nextStop]?.name ?? 'Левый берег'}`;
   }
 }

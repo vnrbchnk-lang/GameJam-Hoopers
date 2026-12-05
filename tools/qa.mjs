@@ -56,10 +56,13 @@ async function run(name, browserType, viewport, options = {}) {
         z: s.z,
         screen: document.getElementById('screen-game').className,
         plan: s.eventPlan,
+        lights: s.trafficLights.length,
+        lightMarks: document.querySelectorAll('.hud__light').length,
       };
     });
     if (started.phase !== 'driving' && started.phase !== 'countdown') throw new Error('игра не стартовала');
     if (!Array.isArray(started.plan) || started.plan.length !== 5) throw new Error('план событий не собрался');
+    if (started.lights !== 3 || started.lightMarks !== 3) throw new Error('светофоры не поднялись');
 
     await page.evaluate(() => {
       const s = window.__OMSK__.model.state;
@@ -68,7 +71,6 @@ async function run(name, browserType, viewport, options = {}) {
       s.lane = 2;
       s.laneFloat = 2;
       s.laneTarget = 2;
-      s.tutorialDone = true;
     });
     await page.waitForTimeout(2200);
     const boarded = await page.evaluate(() => {
@@ -87,7 +89,6 @@ async function run(name, browserType, viewport, options = {}) {
       s.lane = 1;
       s.laneFloat = 1;
       s.laneTarget = 1;
-      s.tutorialDone = true;
       s.traffic = [];
       s.hazards = [];
     });
@@ -101,14 +102,16 @@ async function run(name, browserType, viewport, options = {}) {
     if (!eventOpen.open || eventOpen.id !== 'tram' || eventOpen.choices !== 2) {
       throw new Error('дорожное событие не открылось');
     }
-    await page.click('#event-choices [data-choice="0"]');
+    await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(250);
     const eventClosed = await page.evaluate(() => ({
       pending: window.__OMSK__.model.state.pendingEvent,
       done: window.__OMSK__.model.state.doneEvents.includes('tram'),
       phase: window.__OMSK__.model.state.phase,
+      choice: window.__OMSK__.model.state.eventLog.at(-1)?.choiceId,
     }));
-    if (eventClosed.pending || !eventClosed.done) throw new Error('выбор в событии не применился');
+    if (eventClosed.pending || !eventClosed.done) throw new Error('выбор стрелкой не применился');
+    if (eventClosed.choice !== 'dash') throw new Error('правая стрелка выбрала не правый вариант');
 
     await page.click('#btn-salon');
     await page.waitForTimeout(250);

@@ -60,15 +60,6 @@
   min-width: 0;
 }
 
-.hud__label {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .hud__next strong {
   max-width: 22ch;
   overflow: hidden;
@@ -77,6 +68,13 @@
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.hud__next strong::before {
+  margin-right: 5px;
+  color: var(--muted);
+  font-size: 0.78em;
+  content: '→';
 }
 
 #hud-distance {
@@ -89,14 +87,21 @@
 
 .hud__exit {
   grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   min-height: 10px;
   color: var(--teal);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
   opacity: 0;
   transition: opacity 0.2s;
+}
+
+.hud__exit svg {
+  width: 12px;
+  height: 12px;
 }
 
 .hud__exit.is-on {
@@ -110,6 +115,13 @@
   text-align: left;
   cursor: pointer;
   border-radius: 6px;
+}
+
+.stat--button b::after {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  content: '›';
 }
 
 .stat--button:hover,
@@ -196,9 +208,18 @@
 }
 
 .stat__icon {
-  grid-row: span 2;
   color: var(--yellow);
   font-size: 15px;
+}
+
+.stat__icon svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.stat--condition .stat__icon {
+  color: var(--red-2);
 }
 
 .stat b {
@@ -207,14 +228,6 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
-}
-
-.stat__cap {
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
 }
 
 .stat--money b {
@@ -308,6 +321,42 @@
   text-decoration: line-through;
 }
 
+/* Светофоры на полосе прогресса: маленькие ромбы цвета фазы. */
+.hud__lights {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  pointer-events: none;
+}
+
+.hud__light {
+  position: absolute;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--muted);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  transform: translate(-50%, -50%) rotate(45deg);
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.hud__light[data-phase='green'] {
+  background: #6fd3a0;
+}
+
+.hud__light[data-phase='yellow'] {
+  background: var(--yellow);
+}
+
+.hud__light[data-phase='red'] {
+  background: var(--red-2);
+}
+
+.hud__light.is-passed {
+  opacity: 0.25;
+}
+
 .hud__district {
   margin-top: 9px;
   color: rgba(246, 239, 223, 0.4);
@@ -326,54 +375,6 @@
   .hud__district {
     margin-top: 20px;
   }
-}
-
-.hud__hint {
-  position: absolute;
-  left: 50%;
-  bottom: max(14px, var(--safe-b));
-  display: flex;
-  gap: 20px;
-  transform: translateX(-50%);
-  color: rgba(246, 239, 223, 0.58);
-  font-size: clamp(11px, 0.82vw, 14px);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  z-index: 4;
-}
-
-.hud__hint kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  margin-right: 4px;
-  padding: 0 5px;
-  border: 1px solid rgba(246, 239, 223, 0.28);
-  border-radius: 4px;
-  background: rgba(7, 13, 21, 0.4);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.pausebtn {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border: 2px solid rgba(246, 239, 223, 0.7);
-  border-radius: 7px;
-  background: #0a111a;
-  color: var(--paper);
-  font-size: 9px;
-  font-weight: 900;
-  cursor: pointer;
 }
 
 /* ---------- speedometer ---------- */
@@ -573,16 +574,6 @@
   line-height: 1;
 }
 
-.combo em {
-  margin-left: 5px;
-  color: rgba(246, 239, 223, 0.62);
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .toasts {
   position: absolute;
   top: 26%;
@@ -639,87 +630,6 @@
   to { opacity: 0; transform: translateX(10px); }
 }
 
-/* ---------- tutorial ---------- */
-
-.tutorial {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--hud-bottom, 150px) + 10px);
-  z-index: 6;
-  width: min(540px, 88vw);
-  transform: translateX(-50%) translateY(10px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
-.tutorial.is-on {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* Пока идёт обучение, не засоряем экран радио, тостами и спидометром. */
-body.is-tutorial .radio,
-body.is-tutorial .speedo {
-  opacity: 0 !important;
-  pointer-events: none;
-}
-
-.tutorial__card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 15px 19px;
-  border: 1px solid rgba(245, 196, 81, 0.4);
-  border-radius: 12px;
-  background: rgba(8, 14, 22, 0.92);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(14px);
-}
-
-.tutorial__num {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--yellow);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.tutorial__copy strong {
-  display: block;
-  font-size: clamp(15px, 1.15vw, 19px);
-  font-weight: 800;
-}
-
-.tutorial__copy p {
-  margin: 4px 0 0;
-  color: rgba(246, 239, 223, 0.72);
-  font-size: clamp(13px, 0.95vw, 16px);
-  line-height: 1.45;
-}
-
-.tutorial__skip {
-  margin-left: auto;
-  padding: 6px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.tutorial__skip:hover {
-  color: var(--paper);
-}
-
 /* ---------- touch ---------- */
 
 .touch {
@@ -763,16 +673,6 @@ body.is-tutorial .speedo {
 .touch__btn span {
   font-size: 22px;
   line-height: 1;
-}
-
-.touch__btn em,
-.touch__brake em {
-  color: var(--muted);
-  font-size: 7px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 
 .touch__btn:active,

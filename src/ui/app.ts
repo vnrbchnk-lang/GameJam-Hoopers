@@ -4,14 +4,13 @@ import { Input } from '../game/input';
 import { ROUTE, districtAt } from '../game/route';
 import type { GameEvent, GameState, RunOptions } from '../game/types';
 import { Scene } from '../render/scene';
-import { clamp, pad2, plural } from '../utils/math';
+import { clamp } from '../utils/math';
 import { loadSave, requestPersistentStorage, resetSave, writeSave } from '../persistence/save';
 import { MAX_RECORDS, type SaveData } from '../persistence/schema';
 import { downloadSave, readSaveFile } from '../persistence/transfer';
 import { el } from './dom';
 import { Feedback } from './components/feedback';
 import { Hud } from './components/hud';
-import { Tutorial } from './components/tutorial';
 import { EventCard } from './components/eventCard';
 import { renderSalon } from './components/salon';
 import { bindRecords, renderRecords } from './components/records';
@@ -50,7 +49,6 @@ export class App {
   private screens: Record<ScreenName, HTMLElement>;
   private feedback: Feedback;
   private hud: Hud;
-  private tutorial: Tutorial;
   private eventCard: EventCard;
   private install: InstallManager;
   private resultEls: ResultElements & { share: HTMLElement };
@@ -83,7 +81,6 @@ export class App {
       isSalonOpen: () => Boolean(document.getElementById('modal-salon')?.classList.contains('is-open')),
       renderSalon: () => this.renderSalon(),
     });
-    this.tutorial = new Tutorial(el('tutorial'), ROUTE);
     this.eventCard = new EventCard((index) => this.resolveEventChoice(index));
     this.install = new InstallManager({
       onChange: () => this.refreshInstallUi(),
@@ -244,10 +241,28 @@ export class App {
     );
 
     window.addEventListener('keydown', (e) => {
+      // Сначала выбор в событии: Input тоже слушает стрелки и помечает их
+      // defaultPrevented, поэтому проверка ниже не должна съедать выбор.
+      if (
+        this.screen === 'game' &&
+        this.model.state.pendingEvent &&
+        !this.paused &&
+        !this.anyModalOpen()
+      ) {
+        if (e.key === '1' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          this.resolveEventChoice(0);
+          return;
+        }
+        if (e.key === '2' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          this.resolveEventChoice(1);
+          return;
+        }
+      }
       if (e.defaultPrevented) return;
       if ((e.key === 'm' || e.key === 'M') && !e.repeat) {
         this.toggleSound();
-        if (this.screen === 'game') this.feedback.toast(this.save.settings.music || this.save.settings.sfx ? 'Звук включён' : 'Звук выключен', '');
         return;
       }
       if (e.key === 'Enter' && !e.repeat) {
@@ -257,23 +272,6 @@ export class App {
         } else if (this.screen === 'result' && !this.anyModalOpen()) {
           e.preventDefault();
           void this.startRun();
-        }
-      }
-      if (
-        this.screen === 'game' &&
-        this.model.state.pendingEvent &&
-        !this.paused &&
-        !this.anyModalOpen()
-      ) {
-        if (e.key === '1') {
-          e.preventDefault();
-          this.resolveEventChoice(0);
-          return;
-        }
-        if (e.key === '2') {
-          e.preventDefault();
-          this.resolveEventChoice(1);
-          return;
         }
       }
       if (e.key === 'Escape') {
@@ -356,7 +354,6 @@ export class App {
 
   private openSalon(): void {
     this.renderSalon();
-    this.tutorial.salonOpened(this.model.state);
     this.uiPaused = true;
     this.input.setEnabled(false);
     this.openModal('modal-salon');
@@ -417,8 +414,10 @@ export class App {
     const on = this.save.settings.music || this.save.settings.sfx;
     this.audio.setMuted(!on);
     const label = el('sound-label');
-    label.textContent = on ? 'ЗВУК ВКЛ' : 'ЗВУК ВЫКЛ';
-    el('btn-sound').setAttribute('aria-pressed', String(on));
+    label.textContent = on ? '♪' : '○';
+    const soundButton = el('btn-sound');
+    soundButton.setAttribute('aria-pressed', String(on));
+    soundButton.setAttribute('aria-label', on ? 'Звук включён' : 'Звук выключен');
     const music = el<HTMLInputElement>('set-music');
     const sfx = el<HTMLInputElement>('set-sfx');
     const calm = el<HTMLInputElement>('set-calm');
@@ -466,7 +465,6 @@ export class App {
     this.resultTimer = 0;
     this.resultShown = false;
     this.hud.reset();
-    this.tutorial.reset();
     this.input.clear();
     this.input.setEnabled(true);
     this.feedback.reset();
@@ -480,7 +478,6 @@ export class App {
     this.audio.play('whoosh', { volume: 0.4 });
     this.hud.update(this.model.state, ROUTE, this.model.runDuration);
     this.feedback.location('ЛЮБИНСКИЙ ПРОСПЕКТ', 'исторический центр', 3.4);
-    this.feedback.toast('Вечерний рейс. Довезём всех.', 'good');
     el<HTMLButtonElement>('btn-again').blur();
   }
 
@@ -548,7 +545,6 @@ export class App {
         this.audio.update(state.speed, this.scene.bridgeMix(state.z));
         this.audio.setDistrict(this.districtMusic(state.z));
         this.hud.update(state, ROUTE, this.model.runDuration);
-        this.tutorial.update(state);
         this.updateTimers(dt);
         this.eventCard.update(state.pendingEvent);
         if (state.phase === 'arrived' || state.phase === 'failed') {
@@ -583,7 +579,14 @@ export class App {
           this.playHorn(0.5, 0.15, 0.9);
           this.scene.effects.burst(px, py - 10, '#f5c451', 16);
           this.scene.effects.text(px, py - 80, '−10', '#ff7055', 30);
-          this.feedback.toast('Авария! Состояние −10', 'bad');
+          this.feedback.toast('−10', 'bad');
+          break;
+        }
+        case 'redLight': {
+          this.audio.play('bell', { volume: 0.22, rate: 0.55 });
+          this.scene.effects.text(px, py - 86, '−5', '#ff7055', 28);
+          this.feedback.toast('Красный', 'bad');
+          this.buzz([14, 40, 14]);
           break;
         }
         case 'honk': {
@@ -593,20 +596,20 @@ export class App {
         case 'pothole': {
           this.audio.play('thud', { volume: 0.7 });
           this.scene.effects.text(px, py + 20, '−4', '#ff7055', 24);
-          this.feedback.toast('Яма. Подвеска −4', 'bad');
+          this.feedback.toast('−4', 'bad');
           break;
         }
         case 'cones': {
           this.audio.play('crash', { volume: 0.7 });
           this.scene.effects.text(px, py + 10, '−8', '#ff7055', 27);
-          this.feedback.toast('Перекрытие. Объезжай заранее', 'bad');
+          this.feedback.toast('−8', 'bad');
           this.buzz([12, 40, 12]);
           break;
         }
         case 'ice': {
           this.audio.play('skid', { volume: 0.6 });
           this.scene.effects.text(px, py - 60, 'ГОЛОЛЁД', '#b8e4ef', 24);
-          this.feedback.toast('Гололёд! Держи руль', 'bad');
+          this.feedback.toast('гололёд', 'bad');
           break;
         }
         case 'board': {
@@ -619,34 +622,33 @@ export class App {
           if (ev.boarded > 0) {
             this.scene.effects.text(px, py - 100, `+${ev.boarded}`, '#f5c451', 33);
           }
-          this.announceBoard(ev);
           break;
         }
         case 'leftBehind': {
-          this.feedback.toast(`Не все влезли: ${ev.count} ${plural(ev.count, ['человек остался', 'человека остались', 'человек остались'])}`, 'bad');
+          this.feedback.toast(`${ev.count} остались`, 'bad');
           break;
         }
         case 'complaint': {
           this.audio.play('bell', { volume: 0.2, rate: 0.68 });
-          this.feedback.toast(`${ev.passenger.name} не доехал(а): жалоба`, 'bad');
+          this.feedback.toast('жалоба', 'bad');
           this.buzz([16, 50, 16]);
           break;
         }
         case 'request': {
           this.feedback.passenger(ev.request.passengerName, ev.text);
-          this.feedback.toast('Остановка по просьбе: прижмись к тротуару', '');
+          this.feedback.toast('ларёк ↓', '');
           break;
         }
         case 'requestDone': {
           this.audio.play('coin', { volume: 0.32, pan: 0.2 });
           this.scene.effects.text(px, py - 80, `+${ev.tip} ₽`, '#7fd6a8', 27);
-          this.feedback.toast(`${ev.request.passengerName}: спасибо, с меня пирожок`, 'good');
+          this.feedback.toast('спасибо', 'good');
           this.buzz([8, 30, 8]);
           break;
         }
         case 'requestFailed': {
           this.audio.play('bell', { volume: 0.18, rate: 0.62 });
-          this.feedback.toast(`${ev.request.passengerName} не дождался ларька`, 'bad');
+          this.feedback.toast('мимо', 'bad');
           break;
         }
         case 'event': {
@@ -661,15 +663,12 @@ export class App {
           const effect = ev.effect;
           if (effect.tone === 'good') {
             this.audio.play('coin', { volume: 0.3, pan: 0.15 });
-            this.feedback.toast(effect.text, 'good');
             this.buzz([8, 30, 8]);
           } else if (effect.tone === 'bad') {
             this.audio.play('bell', { volume: 0.22, rate: 0.68 });
-            this.feedback.toast(effect.text, 'bad');
             this.buzz([16, 50, 16]);
           } else {
             this.audio.play('click', { volume: 0.32 });
-            this.feedback.toast(effect.text, '');
           }
           const bits: string[] = [];
           if (effect.time) bits.push(`${effect.time > 0 ? '+' : ''}${effect.time} с`);
@@ -689,10 +688,7 @@ export class App {
         }
         case 'reputation': {
           if (Math.abs(ev.amount) >= 3) {
-            this.feedback.toast(
-              `Репутация ${ev.amount > 0 ? '+' : ''}${ev.amount}: ${ev.reason}`,
-              ev.amount > 0 ? 'good' : 'bad',
-            );
+            this.feedback.toast(`★ ${ev.amount > 0 ? '+' : ''}${ev.amount}`, ev.amount > 0 ? 'good' : 'bad');
           }
           break;
         }
@@ -703,7 +699,7 @@ export class App {
         case 'miss': {
           this.audio.play('bell', { volume: 0.22, rate: 0.72 });
           this.scene.effects.text(px, py - 70, 'ПРОПУСК', '#ff7055', 24);
-          this.feedback.toast('Остановка пропущена', 'bad');
+          this.feedback.toast('пропуск', 'bad');
           break;
         }
         case 'radio': {
@@ -712,13 +708,11 @@ export class App {
         }
         case 'combo': {
           this.audio.play('star', { volume: 0.12, rate: 1.15 });
-          this.feedback.toast(`Чистая езда ×${ev.level}`, 'good');
           break;
         }
         case 'arrive': {
           this.audio.play('arrive', { volume: 0.65 });
           this.audio.setMode('result');
-          this.feedback.toast('Конечная. Все дома.', 'good');
           this.feedback.location('ЛЕВЫЙ БЕРЕГ', 'конечная · автопарк №7', 5);
           this.scene.effects.text(px, py - 160, 'КОНЕЧНАЯ', '#f5c451', 42);
           break;
@@ -727,10 +721,6 @@ export class App {
           this.audio.play('fail', { volume: 0.6 });
           this.audio.setMode('result');
           this.feedback.toast(ev.reason, 'bad');
-          break;
-        }
-        case 'hint': {
-          this.feedback.toast(ev.text, '');
           break;
         }
         case 'lane':
@@ -762,28 +752,8 @@ export class App {
     this.hud.update(this.model.state, ROUTE, this.model.runDuration);
   }
 
-  private announceBoard(ev: Extract<GameEvent, { type: 'board' }>): void {
-    const namedOut = ev.droppedPeople.filter((p) => p.named);
-    if (namedOut.length > 0) {
-      const first = namedOut[0];
-      this.feedback.toast(`${first.name}: «${first.thanks}»`, 'good');
-    } else if (ev.dropped > 0) {
-      this.feedback.toast(`Вышли ${ev.dropped} ${plural(ev.dropped, ['пассажир', 'пассажира', 'пассажиров'])}`, 'good');
-    }
-    const namedIn = ev.boardedPeople.filter((p) => p.named);
-    if (namedIn.length > 0) {
-      const first = namedIn[0];
-      const rest = namedIn.length - 1;
-      this.feedback.toast(`${first.name}: «${first.line}»${rest > 0 ? ` и ещё ${rest}` : ''}`, 'good');
-    } else if (ev.boarded > 0) {
-      this.feedback.toast(`Сели ${ev.boarded} ${plural(ev.boarded, ['пассажир', 'пассажира', 'пассажиров'])}`, 'good');
-    }
-    if (ev.perfect) this.feedback.toast('Идеальная остановка. Чаевые в кармане', 'good');
-  }
-
   private updateTimers(dt: number): void {
     this.feedback.update(dt);
-    this.tutorial.updateTimers(dt, this.model.state);
   }
 
   private showResult(): void {

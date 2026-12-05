@@ -291,6 +291,46 @@ describe('game model', () => {
     expect(m.state.events.some((e) => e.type === 'miss')).toBe(true);
   });
 
+  it('штрафует за красный свет и пропускает на зелёный', () => {
+    const red = model();
+    red.state.eventPlan = [];
+    red.state.traffic = [];
+    red.state.hazards = [];
+    red.state.z = 33_995;
+    red.state.speed = 40;
+    red.state.lane = 1;
+    red.state.laneFloat = 1;
+    const redLight = red.state.trafficLights.find((l) => l.id === 'luby');
+    expect(redLight).toBeTruthy();
+    if (redLight) {
+      redLight.phase = 'red';
+      redLight.left = 4;
+    }
+    const before = red.state.condition;
+    red.update(1 / 60, { lane: 0, brake: false });
+    expect(red.state.z).toBeGreaterThan(34_000);
+    expect(red.state.condition).toBe(before - 5);
+    expect(red.state.events.some((e) => e.type === 'redLight')).toBe(true);
+
+    const green = model();
+    green.state.eventPlan = [];
+    green.state.traffic = [];
+    green.state.hazards = [];
+    green.state.z = 33_995;
+    green.state.speed = 40;
+    green.state.lane = 1;
+    green.state.laneFloat = 1;
+    const greenLight = green.state.trafficLights.find((l) => l.id === 'luby');
+    if (greenLight) {
+      greenLight.phase = 'green';
+      greenLight.left = 4;
+    }
+    const greenBefore = green.state.condition;
+    green.update(1 / 60, { lane: 0, brake: false });
+    expect(green.state.condition).toBe(greenBefore);
+    expect(green.state.events.some((e) => e.type === 'redLight')).toBe(false);
+  });
+
   it('damages the van on a collision', () => {
     const m = model();
     m.state.z = 10_000;

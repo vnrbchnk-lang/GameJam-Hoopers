@@ -42,11 +42,11 @@ export class Feedback {
   }
 
   radio(text: string): void {
-    this.radioLabel.textContent = 'ДИСПЕТЧЕР';
+    this.radioLabel.textContent = '';
     this.radioEl.classList.remove('radio--passenger');
     this.radioText.textContent = text;
     this.radioEl.classList.add('is-on');
-    this.radioTimer = 6;
+    this.radioTimer = 4.5;
     this.hooks.playRadio();
   }
 
@@ -55,7 +55,7 @@ export class Feedback {
     this.radioEl.classList.add('radio--passenger');
     this.radioText.textContent = text;
     this.radioEl.classList.add('is-on');
-    this.radioTimer = 8;
+    this.radioTimer = 6;
     this.hooks.playPassenger();
   }
 

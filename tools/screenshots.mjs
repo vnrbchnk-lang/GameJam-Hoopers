@@ -62,14 +62,10 @@ await page.evaluate(() => {
   s.lane = 1;
   s.laneFloat = 1;
   s.laneTarget = 1;
-  s.tutorialDone = true;
-  s.tutorial = 4;
   s.traffic = [];
   s.hazards = [];
   document.getElementById('toasts')?.replaceChildren();
   document.getElementById('radio')?.classList.remove('is-on');
-  const hint = document.getElementById('hint');
-  if (hint) hint.style.display = 'none';
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '0';
 });
@@ -90,8 +86,6 @@ await page.evaluate(() => {
   s.lane = 1;
   s.laneFloat = 1;
   s.laneTarget = 1;
-  s.tutorialDone = true;
-  s.tutorial = 4;
   s.served = [true, false, false, false, false, false];
   s.missed = [false, false, false, false, false, false];
   s.nextStop = 1;
@@ -112,8 +106,6 @@ await page.evaluate(() => {
   app.scene.effects.shards.length = 0;
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '0';
-  const hint = document.getElementById('hint');
-  if (hint) hint.style.display = 'none';
   document.getElementById('radio')?.classList.remove('is-on');
   void now;
 });
@@ -131,7 +123,6 @@ await page.evaluate(() => {
   s.lane = 1;
   s.laneFloat = 1;
   s.laneTarget = 1;
-  s.tutorialDone = true;
   s.served = [true, true, true, false, false, false];
   s.missed = [false, false, false, false, false, false];
   s.nextStop = 3;
@@ -152,8 +143,6 @@ await page.evaluate(() => {
   app.scene.effects.shards.length = 0;
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '';
-  const hint = document.getElementById('hint');
-  if (hint) hint.style.display = 'none';
   document.getElementById('radio')?.classList.remove('is-on');
 });
 await page.waitForTimeout(700);
@@ -229,8 +218,6 @@ await mp.evaluate(() => {
   s.laneTarget = 1;
   s.served = [true, false, false, false, false, false];
   s.nextStop = 1;
-  s.tutorialDone = true;
-  s.tutorial = 4;
   s.onboardList = s.queues.flat().filter((p) => p.from === 0).slice(0, 4);
   s.onboard = s.onboardList.length;
   s.traffic = [
@@ -244,8 +231,6 @@ await mp.evaluate(() => {
   const loc = document.getElementById('location');
   if (loc) loc.style.opacity = '0';
   document.getElementById('radio')?.classList.remove('is-on');
-  const hint = document.getElementById('hint');
-  if (hint) hint.style.display = 'none';
 });
 await mp.waitForTimeout(450);
 await mp.screenshot({ path: path.join(out, '05-mobile.png') });

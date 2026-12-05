@@ -171,15 +171,15 @@ export function passengerKindLabel(kind: PassengerKind): string {
 export function requestLine(kind: PassengerKind): string {
   switch (kind) {
     case 'babushka':
-      return 'Сынок, притормози у ларька — за пирожками.';
+      return 'Сынок, у ларька.';
     case 'worker':
-      return 'Шеф, у ларька останови, воды возьму.';
+      return 'Шеф, к ларьку.';
     case 'student':
-      return 'Можно у ларька? Энергетик кончился.';
+      return 'У ларька, можно?';
     case 'musician':
-      return 'У ларька тормозни, за водой.';
+      return 'К ларьку.';
     case 'cat':
-      return 'Мяу! (хозяйка: «Ему водички, пожалуйста».)';
+      return 'Мяу!';
   }
 }
 

@@ -29,7 +29,7 @@ export function renderRecords(
 ): void {
   list.replaceChildren();
   if (records.length === 0) {
-    if (fine) fine.textContent = 'Пока пусто. Первый рейс ещё впереди.';
+    if (fine) fine.textContent = 'Пусто';
     return;
   }
 
@@ -63,6 +63,6 @@ export function renderRecords(
   });
 
   if (fine) {
-    fine.textContent = '↻ запускает тот же вечер: те же события, тот же трафик.';
+    fine.textContent = '↻ — тот же вечер.';
   }
 }

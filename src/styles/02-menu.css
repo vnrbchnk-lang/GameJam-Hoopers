@@ -191,6 +191,10 @@
   font-size: 9px;
 }
 
+.chip--icon .chip__icon {
+  font-size: 15px;
+}
+
 .chip[aria-pressed='false'] .chip__icon {
   color: var(--muted);
 }

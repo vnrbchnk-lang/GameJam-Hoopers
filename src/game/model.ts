@@ -10,6 +10,8 @@ import type {
   RunResult,
   SideEventDef,
   TrafficCar,
+  TrafficLightDef,
+  TrafficLightState,
   RouteDef,
   StopDef,
 } from './types';
@@ -33,6 +35,32 @@ const REQUEST_TIP = 60;
 const EVENT_DECISION_TIME = 12;
 /** Событие срабатывает только рядом с точкой: телепорты в тестах его не будят. */
 const EVENT_WINDOW = 2600;
+
+/** Светофор: зелёный, жёлтый, красный. Полный цикл — 16 секунд. */
+const LIGHT_GREEN = 8;
+const LIGHT_YELLOW = 2;
+const LIGHT_RED = 6;
+const LIGHT_CYCLE = LIGHT_GREEN + LIGHT_YELLOW + LIGHT_RED;
+/** Штраф за проезд на красный: кузов и репутация, без остановки времени. */
+const RED_LIGHT_DAMAGE = 5;
+const RED_LIGHT_REP = -3;
+
+function initialLight(def: TrafficLightDef): TrafficLightState {
+  const t = ((def.offset % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE;
+  if (t < LIGHT_GREEN) {
+    return { id: def.id, at: def.at, phase: 'green', left: LIGHT_GREEN - t, passed: false };
+  }
+  if (t < LIGHT_GREEN + LIGHT_YELLOW) {
+    return {
+      id: def.id,
+      at: def.at,
+      phase: 'yellow',
+      left: LIGHT_GREEN + LIGHT_YELLOW - t,
+      passed: false,
+    };
+  }
+  return { id: def.id, at: def.at, phase: 'red', left: LIGHT_CYCLE - t, passed: false };
+}
 
 const DEFAULT_OPTIONS: Required<RunOptions> = {
   startCondition: 100,
@@ -128,7 +156,6 @@ export class GameModel {
       boarding: null,
       served: this.route.stops.map(() => false),
       missed: this.route.stops.map(() => false),
-      hinted: this.route.stops.map(() => false),
       boardedAt: this.route.stops.map(() => 0),
       queues,
       onboardList: [],
@@ -143,12 +170,11 @@ export class GameModel {
       doneEvents: [],
       eventLog: [],
       nextStop: firstStop,
-      tutorial: 0,
-      tutorialDone: false,
       failure: null,
       arrivalT: 0,
       traffic: [],
       hazards: [],
+      trafficLights: this.route.lights.map(initialLight),
       radioShown: -1,
       events: [],
       seed,
@@ -199,12 +225,15 @@ export class GameModel {
       Math.min(1, s.z / this.route.finalAt) * (19 * 60 + 48 - this.route.startClock);
     s.timeLeft = Math.max(0, s.timeLeft - dt);
 
+    const prevZ = s.z;
     if (s.phase === 'boarding') {
       this.updateBoarding(dt, control);
     } else {
       this.updateDriving(dt, control);
     }
 
+    this.checkTrafficLights(prevZ);
+    this.updateTrafficLights(dt);
     this.updateEffects(dt);
     this.checkRadio();
 
@@ -224,7 +253,6 @@ export class GameModel {
       if (next !== s.laneTarget) {
         s.laneTarget = next;
         s.events.push({ type: 'lane', lane: next });
-        if (!s.tutorialDone && s.tutorial === 0) s.tutorial = 1;
       }
     }
     const laneRate = s.slip > 0 ? 4.5 : 8.5;
@@ -235,7 +263,6 @@ export class GameModel {
     if (control.brake) {
       s.speed = Math.max(0, s.speed - BRAKE * dt);
       if (s.speed < 1) s.speed = 0;
-      if (!s.tutorialDone && s.tutorial <= 1) s.tutorial = 2;
     } else {
       const target = s.slip > 0 ? 52 : CRUISE;
       s.speed = Math.min(MAX_SPEED, s.speed + ACCEL * dt * (s.speed < target ? 1 : 0.5));
@@ -262,7 +289,6 @@ export class GameModel {
     this.checkStops();
     this.updateSideRequest();
     this.checkCollisions();
-    this.updateTutorial();
 
     if (s.z >= this.route.length - 900) {
       this.arrive(true);
@@ -296,6 +322,52 @@ export class GameModel {
     }
   }
 
+  /** Пересечение стоп-линии: красный — штраф, зелёный и жёлтый — проезд. */
+  private checkTrafficLights(prevZ: number): void {
+    const s = this.state;
+    const delta = s.z - prevZ;
+    if (delta <= 0) return;
+    // Телепорт (тесты, отладка) не должен штрафовать за свет позади.
+    const teleport = delta > 2500;
+    for (const light of s.trafficLights) {
+      if (light.passed || s.z < light.at) continue;
+      light.passed = true;
+      if (teleport || light.phase !== 'red' || prevZ >= light.at) continue;
+      s.condition = Math.max(0, s.condition - RED_LIGHT_DAMAGE);
+      s.flash = Math.max(s.flash, 0.55);
+      s.shake = Math.max(s.shake, 0.4);
+      s.combo = 1;
+      s.cleanTime = 0;
+      s.events.push({ type: 'redLight', light });
+      this.addReputation(RED_LIGHT_REP, 'Красный свет');
+      if (s.condition <= 0) {
+        this.fail('Маршрутка не пережила этот вечер');
+        return;
+      }
+    }
+  }
+
+  private updateTrafficLights(dt: number): void {
+    for (const light of this.state.trafficLights) {
+      if (light.passed) continue;
+      light.left -= dt;
+      let guard = 0;
+      while (light.left <= 0 && guard < 4) {
+        guard += 1;
+        if (light.phase === 'green') {
+          light.phase = 'yellow';
+          light.left += LIGHT_YELLOW;
+        } else if (light.phase === 'yellow') {
+          light.phase = 'red';
+          light.left += LIGHT_RED;
+        } else {
+          light.phase = 'green';
+          light.left += LIGHT_GREEN;
+        }
+      }
+    }
+  }
+
   private checkStops(): void {
     const s = this.state;
     for (let i = 0; i < this.route.stops.length; i += 1) {
@@ -309,15 +381,6 @@ export class GameModel {
         if (nearLane && slow) {
           this.beginBoarding(i);
           return;
-        }
-        if (!s.hinted[i]) {
-          s.hinted[i] = true;
-          s.events.push({
-            type: 'hint',
-            text: nearLane
-              ? 'Остановка: сбрось скорость — жми тормоз'
-              : 'Остановка: прижмись к тротуару — нижняя полоса',
-          });
         }
       }
 
@@ -427,8 +490,6 @@ export class GameModel {
       const event: PendingEvent = {
         defId: def.id,
         title: def.title,
-        radio: def.radio,
-        prompt: def.prompt,
         visual: def.visual,
         choices: def.choices,
         t: 0,
@@ -492,7 +553,7 @@ export class GameModel {
       s.condition = clamp(s.condition + effect.condition, 0, 100);
     }
     if (effect.reputation) {
-      this.addReputation(effect.reputation, effect.text);
+      this.addReputation(effect.reputation, 'Событие в пути');
     }
     if (effect.comboReset) {
       s.combo = 1;
@@ -540,7 +601,6 @@ export class GameModel {
       s.events.push({ type: 'tip', amount: tip });
       this.addReputation(1, 'Идеальная остановка');
     }
-    if (!s.tutorialDone && s.tutorial <= 2) s.tutorial = 3;
   }
 
   private completeBoarding(): void {
@@ -649,14 +709,6 @@ export class GameModel {
     s.shake = Math.max(0, s.shake - dt * 2.4);
     s.flash = Math.max(0, s.flash - dt * 2.2);
     s.slip = Math.max(0, s.slip - dt);
-  }
-
-  private updateTutorial(): void {
-    const s = this.state;
-    if (s.tutorialDone) return;
-    if (s.tutorial === 2 && s.z > this.route.stops[0].at - 3500) {
-      // Подсказка про остановку появляется в сцене по расстоянию до первой остановки.
-    }
   }
 
   private updateTraffic(dt: number): void {

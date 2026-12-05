@@ -101,11 +101,9 @@ export function buildResultView(res: RunResult, prevBest: number): ResultView {
     reputation: String(res.reputation),
     time: formatTime(res.runTime),
     reason: res.win
-      ? `${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} из ${res.totalWaiting} · ${res.perfectStops} ${plural(res.perfectStops, ['идеальная остановка', 'идеальные остановки', 'идеальных остановок'])}${missed ? ` · ${missed} ${plural(missed, ['остановка', 'остановки', 'остановок'])} пропущено` : ''}${complaintBit}${leftBit}${requestBit} · репутация ${res.reputation} · рейтинг ${res.score}`
-      : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} ${plural(res.delivered, ['пассажир', 'пассажира', 'пассажиров'])} · рейтинг ${res.score}`,
-    events: decisions.length > 0
-      ? `Решения в пути: ${decisions.slice(0, 5).join(' · ')}.`
-      : 'В пути обошлось без происшествий.',
+      ? `${res.delivered}/${res.totalWaiting} · ${res.perfectStops} идеальных${missed ? ` · ${missed} пропуск` : ''}${complaintBit}${leftBit}${requestBit} · ${res.score}`
+      : `${res.reason ?? 'Рейс не завершён'} · ${res.delivered} пассажиров · ${res.score}`,
+    events: decisions.length > 0 ? decisions.slice(0, 3).join(' · ') : 'без происшествий',
   };
 }
 

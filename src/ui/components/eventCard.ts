@@ -1,7 +1,26 @@
-import type { PendingEvent } from '../../game/types';
+import type { EventEffect, PendingEvent } from '../../game/types';
 import { clamp } from '../../utils/math';
 import { el } from '../dom';
 import { eventIconMarkup } from './eventIcons';
+
+function signed(value: number): string {
+  return `${value > 0 ? '+' : '−'}${Math.abs(value)}`;
+}
+
+/** Цена выбора иконками: время, деньги, кузов, репутация. */
+function costMarkup(effect: EventEffect): string {
+  const bits: string[] = [];
+  const add = (icon: string, value: number | undefined): void => {
+    if (!value) return;
+    const tone = value > 0 ? 'good' : 'bad';
+    bits.push(`<span class="cost cost--${tone}">${icon} ${signed(value)}</span>`);
+  };
+  add('◷', effect.time);
+  add('₽', effect.money);
+  add('♥', effect.condition);
+  add('★', effect.reputation);
+  return bits.join('');
+}
 
 /**
  * Карточка дорожного события: два варианта и таймер до авто-решения.
@@ -10,7 +29,6 @@ import { eventIconMarkup } from './eventIcons';
 export class EventCard {
   private readonly root: HTMLElement;
   private readonly title: HTMLElement;
-  private readonly prompt: HTMLElement;
   private readonly icon: HTMLElement;
   private readonly choices: HTMLElement;
   private readonly timerFill: HTMLElement;
@@ -19,7 +37,6 @@ export class EventCard {
   constructor(onChoice: (index: number) => void) {
     this.root = el('event');
     this.title = el('event-title');
-    this.prompt = el('event-prompt');
     this.icon = el('event-icon');
     this.choices = el('event-choices');
     this.timerFill = el('event-timer-fill');
@@ -37,7 +54,6 @@ export class EventCard {
   show(pending: PendingEvent): void {
     this.signature = pending.defId;
     this.title.textContent = pending.title;
-    this.prompt.textContent = pending.prompt;
     this.icon.innerHTML = eventIconMarkup(pending.visual);
     this.choices.replaceChildren();
     pending.choices.forEach((choice, index) => {
@@ -46,14 +62,16 @@ export class EventCard {
       button.className = 'event__choice';
       button.dataset.choice = String(index);
       button.dataset.tone = choice.effect.tone;
+      button.setAttribute('aria-label', `${choice.label}. ${choice.hint}`);
       const key = document.createElement('kbd');
-      key.textContent = String(index + 1);
+      key.textContent = index === 0 ? '←' : '→';
       const copy = document.createElement('span');
       const label = document.createElement('b');
       label.textContent = choice.label;
-      const hint = document.createElement('em');
-      hint.textContent = choice.hint;
-      copy.append(label, hint);
+      const cost = document.createElement('em');
+      cost.className = 'event__cost';
+      cost.innerHTML = costMarkup(choice.effect);
+      copy.append(label, cost);
       button.append(key, copy);
       this.choices.appendChild(button);
     });

@@ -53,19 +53,18 @@
         <header class="topline">
           <div class="topline__brand">
             <span class="topline__dot"></span>
-            <span class="topline__jam">GAME JAM 2026</span> <span class="topline__sep topline__sep--jam">/</span>
-            КЕЙС «ОМСК» <span class="topline__sep">/</span> 0+
+            <span class="topline__jam">GAME JAM 2026</span>
+            <span class="topline__sep">·</span> 0+
           </div>
           <div class="topline__tools">
-            <button id="btn-install" class="chip chip--install" type="button" hidden>
+            <button id="btn-install" class="chip chip--icon" type="button" hidden aria-label="Установить" title="Установить">
               <span class="chip__icon" aria-hidden="true">↓</span>
-              <span>Установить</span>
             </button>
-            <button id="btn-sound" class="chip" type="button" aria-pressed="true">
-              <span class="chip__icon" aria-hidden="true">◉</span>
-              <span id="sound-label">ЗВУК ВКЛ</span>
+            <button id="btn-howto" class="chip chip--icon" type="button" aria-label="Управление" title="Управление">?</button>
+            <button id="btn-sound" class="chip chip--icon" type="button" aria-pressed="true" aria-label="Звук включён" title="Звук">
+              <span class="chip__icon" id="sound-label" aria-hidden="true">♪</span>
             </button>
-            <button id="btn-settings" class="chip chip--icon" type="button" aria-label="Настройки">⚙</button>
+            <button id="btn-settings" class="chip chip--icon" type="button" aria-label="Настройки" title="Настройки">⚙</button>
           </div>
         </header>
 
@@ -77,21 +76,13 @@
               <span class="logo__route"><i>347</i><em>маршрут</em></span>
             </h1>
             <p class="tagline reveal" style="--d: 0.2s">Город едет домой.<br />Ты — тоже.</p>
-            <p class="lede reveal" style="--d: 0.28s">
-              Последняя смена через Любинский и Иртыш. Собирай пассажиров,
-              уворачивайся от ям и не дай маршрутке развалиться раньше конечной.
-            </p>
-            <div class="menu__actions reveal" style="--d: 0.36s">
+            <div class="menu__actions reveal" style="--d: 0.28s">
               <button id="btn-start" class="btn btn--primary" type="button">
                 <span>Начать рейс</span>
                 <kbd>Enter</kbd>
               </button>
-              <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
             </div>
-            <p class="menu__note reveal" style="--d: 0.44s">
-              <span>рейс ~4 мин</span><span>23 события</span><span>клавиатура / тач</span>
-            </p>
-            <p class="menu__best reveal" id="menu-best-inline" style="--d: 0.48s">рекорд: —</p>
+            <p class="menu__best reveal" id="menu-best-inline" style="--d: 0.36s">рекорд: —</p>
           </div>
 
           <aside class="ticket reveal" style="--d: 0.5s" aria-label="Маршрут смены">
@@ -117,9 +108,8 @@
         </div>
 
         <footer class="menu__foot">
-          <button id="btn-about" class="linkbtn" type="button">Об игре и авторах</button>
-          <button id="btn-records" class="linkbtn" type="button">Лучшие рейсы</button>
-          <button id="btn-reset" class="linkbtn linkbtn--muted" type="button">Сбросить прогресс</button>
+          <button id="btn-about" class="linkbtn" type="button">Об игре</button>
+          <button id="btn-records" class="linkbtn" type="button">Рекорды</button>
         </footer>
       </section>
 
@@ -130,7 +120,6 @@
             <div class="hud__route" id="hud-route">
               <div class="plate">347</div>
               <div class="hud__next">
-                <span class="hud__label">следующая</span>
                 <strong id="hud-stop">Драмтеатр</strong>
                 <span id="hud-distance">600 м</span>
                 <span id="hud-exit" class="hud__exit"></span>
@@ -145,25 +134,25 @@
             </div>
 
             <div class="hud__stats">
-              <button id="btn-salon" class="stat stat--button" type="button" title="Пассажиры в салоне — открыть список" aria-label="Открыть список пассажиров в салоне">
-                <span class="stat__icon" aria-hidden="true">◧</span>
+              <button id="btn-salon" class="stat stat--button" type="button" title="Пассажиры в салоне" aria-label="Открыть список пассажиров в салоне">
+                <span class="stat__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c0-4 2.9-6 6.5-6s6.5 2 6.5 6"/></svg>
+                </span>
                 <b id="hud-seats">0/14</b>
-                <span class="stat__cap">салон</span>
               </button>
-              <div class="stat" title="Состояние маршрутки">
-                <span class="stat__icon" aria-hidden="true">✚</span>
+              <div class="stat stat--condition" title="Состояние маршрутки">
+                <span class="stat__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.3-7-9a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 4.7-7 9-7 9Z"/></svg>
+                </span>
                 <b id="hud-condition">100</b>
-                <span class="stat__cap">состояние</span>
               </div>
               <div class="stat stat--money" title="Выручка">
                 <span class="stat__icon" aria-hidden="true">₽</span>
                 <b id="hud-money">0</b>
-                <span class="stat__cap">выручка</span>
               </div>
-              <div class="stat stat--rep" title="Репутация в автопарке">
+              <div class="stat stat--rep" title="Репутация">
                 <span class="stat__icon" aria-hidden="true">★</span>
                 <b id="hud-reputation">54</b>
-                <span class="stat__cap">репутация</span>
               </div>
             </div>
           </div>
@@ -171,6 +160,7 @@
           <div class="hud__progress">
             <div class="hud__progress-line"><i id="hud-progress-fill"></i></div>
             <div id="hud-progress-dots" class="hud__dots"></div>
+            <div id="hud-lights" class="hud__lights"></div>
             <div class="hud__district" id="hud-district">ЛЮБИНСКИЙ ПРОСПЕКТ</div>
           </div>
         </div>
@@ -187,13 +177,12 @@
           <span id="location-kicker">ЛЮБИНСКИЙ ПРОСПЕКТ</span>
           <strong id="location-sub">исторический центр</strong>
         </div>
-        <div id="combo" class="combo" aria-live="polite"><span>×</span><b>1</b><em>чистая езда</em></div>
+        <div id="combo" class="combo" aria-live="polite" aria-label="Чистая езда"><span>×</span><b>1</b></div>
         <div id="radio" class="radio" aria-live="polite">
           <span class="radio__wave" aria-hidden="true"></span>
           <div><b id="radio-label">ДИСПЕТЧЕР</b><p id="radio-text"></p></div>
         </div>
         <div id="toasts" class="toasts" aria-live="polite"></div>
-        <div id="tutorial" class="tutorial"></div>
 
         <div id="event" class="event" role="dialog" aria-modal="true" aria-labelledby="event-title">
           <div class="event__panel">
@@ -201,7 +190,6 @@
               <div id="event-icon" class="event__icon" aria-hidden="true"></div>
               <h2 id="event-title">Событие</h2>
             </div>
-            <p id="event-prompt" class="event__prompt"></p>
             <div id="event-choices" class="event__choices"></div>
             <div class="event__timer"><i id="event-timer-fill"></i></div>
           </div>
@@ -210,33 +198,25 @@
         <div class="touch" aria-label="Управление">
           <div class="touch__lane">
             <button id="btn-left" class="touch__btn" type="button" aria-label="Перестроиться выше">
-              <span aria-hidden="true">↑</span><em>выше</em>
+              <span aria-hidden="true">↑</span>
             </button>
             <button id="btn-right" class="touch__btn" type="button" aria-label="Перестроиться ниже">
-              <span aria-hidden="true">↓</span><em>ниже</em>
+              <span aria-hidden="true">↓</span>
             </button>
           </div>
           <button id="btn-brake" class="touch__brake" type="button" aria-label="Тормоз">
-            <span>СТОП</span><em>тормоз</em>
+            <span>СТОП</span>
           </button>
-        </div>
-
-        <div class="hud__hint" id="hint">
-          <span><kbd>↑</kbd><kbd>↓</kbd> перестроиться</span>
-          <span><kbd>Space</kbd> тормоз</span>
-          <span><kbd>Esc</kbd> пауза</span>
         </div>
 
         <div id="pause" class="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <div class="modal__panel">
-            <p class="eyebrow">рейс на паузе</p>
-            <h2 id="pause-title">Перекур</h2>
-            <p class="modal__text">Двигатель работает. Пассажиры ждут.</p>
+            <h2 id="pause-title">Пауза</h2>
             <div class="modal__actions">
               <button id="btn-resume" class="btn btn--primary" type="button">Продолжить</button>
               <button id="btn-pause-howto" class="btn btn--ghost" type="button">Как играть</button>
               <button id="btn-pause-sound" class="btn btn--quiet" type="button">Звук: вкл</button>
-              <button id="btn-quit" class="btn btn--quiet" type="button">Завершить рейс</button>
+              <button id="btn-quit" class="btn btn--quiet" type="button">Завершить</button>
             </div>
           </div>
         </div>
@@ -285,43 +265,36 @@
               <button id="btn-share" class="btn btn--quiet" type="button">Поделиться</button>
             </div>
           </article>
-          <p class="result__fine">Маршрут и события — художественная интерпретация. Совпадения случайны.</p>
         </div>
       </section>
 
       <!-- МОДАЛКИ -->
       <div id="modal-howto" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="howto-title">
-        <div class="modal__panel modal__panel--wide">
+        <div class="modal__panel">
           <button class="modal__close" data-close="howto" type="button" aria-label="Закрыть">×</button>
-          <p class="eyebrow">инструктаж перед выездом</p>
-          <h2 id="howto-title">Как играть</h2>
-          <div class="howto-grid">
+          <h2 id="howto-title">Управление</h2>
+          <div class="howto-grid howto-grid--compact">
             <div class="howto">
-              <div class="howto__art" aria-hidden="true">
-                <span class="howto__van"></span><span class="howto__arrow">↑</span><span class="howto__arrow howto__arrow--down">↓</span>
-              </div>
-              <h3>Держи полосу</h3>
-              <p>Перестраивайся между тремя полосами. Трафик, ямы и лёд никто не отменял.</p>
+              <div class="howto__art" aria-hidden="true"><span class="howto__van"></span><span class="howto__arrow">↑</span><span class="howto__arrow howto__arrow--down">↓</span></div>
+              <h3>полоса</h3>
             </div>
             <div class="howto">
               <div class="howto__art" aria-hidden="true"><span class="howto__brake">СТОП</span></div>
-              <h3>Тормози вовремя</h3>
-              <p>У остановки прижмись вниз, к тротуару, и сбрось скорость. Чем точнее торможение, тем больше чаевых.</p>
+              <h3>тормоз</h3>
             </div>
             <div class="howto">
               <div class="howto__art" aria-hidden="true"><span class="howto__people">●●●</span></div>
-              <h3>Вози людей</h3>
-              <p>У каждого пассажира своя остановка. Смотри «выходят N» и список салона — не проедь мимо.</p>
+              <h3>остановка</h3>
             </div>
           </div>
-          <div class="howto__rules">
-            <p><b>Управление:</b> <kbd>↑</kbd><kbd>↓</kbd> или <kbd>W</kbd><kbd>S</kbd> — полоса, <kbd>Space</kbd> — тормоз, <kbd>Esc</kbd> — пауза, <kbd>M</kbd> — звук. На телефоне — кнопки внизу; «салон» в HUD открывает адреса пассажиров.</p>
-            <p><b>Формат:</b> один рейс на ~4–5 минут. Смена одна, но каждый раз дорога другая: события выбираются из большого набора, а недавние не повторяются. Довезти людей, сохранить машину и не потерять репутацию — этого достаточно.</p>
-            <p><b>События:</b> трамвай, перекрытие, ветер, таксист, снегоуборщик, пассажиры. Выбирай <kbd>1</kbd> или <kbd>2</kbd>: спокойный путь стоит времени, быстрый — машины и репутации. Если молчать, диспетчер выберет спокойный; таймер можно выключить в настройках.</p>
-            <p><b>Победа:</b> доехать до «Левого берега». <b>Поражение:</b> разбить маршрутку или не успеть до конца рейса. Пропущенная остановка — жалоба.</p>
-            <p><b>Звёзды:</b> за пассажиров, состояние машины, запас времени и отсутствие жалоб. Подсказки — в HUD и на дороге.</p>
+          <div class="howto__keys">
+            <span><kbd>←</kbd><kbd>→</kbd> выбор</span>
+            <span><kbd>Space</kbd> тормоз</span>
+            <span><kbd>Esc</kbd> пауза</span>
+            <span><kbd>M</kbd> звук</span>
           </div>
-          <button class="btn btn--primary modal__cta" data-close="howto" type="button">Всё ясно</button>
+          <p class="modal__fine">Красный — тормози. Остановка — нижняя полоса.</p>
+          <button class="btn btn--primary modal__cta" data-close="howto" type="button">Понятно</button>
         </div>
       </div>
 
@@ -334,29 +307,28 @@
             <label class="switch"><span>Музыка</span><input id="set-music" type="checkbox" checked /><i></i></label>
             <label class="switch"><span>Звуки</span><input id="set-sfx" type="checkbox" checked /><i></i></label>
             <label class="switch"><span>Меньше тряски</span><input id="set-calm" type="checkbox" /><i></i></label>
-            <label class="switch"><span>Таймер выбора события</span><input id="set-event-timer" type="checkbox" checked /><i></i></label>
+            <label class="switch"><span>Таймер события</span><input id="set-event-timer" type="checkbox" checked /><i></i></label>
           </div>
-          <p class="modal__fine">Если выключить таймер, карточка события будет ждать решения без авто-выбора.</p>
           <div class="settings__actions">
             <button id="btn-fullscreen" class="btn btn--ghost" type="button">
               <span id="fullscreen-label">На весь экран</span>
             </button>
             <button id="btn-install-settings" class="btn btn--ghost" type="button" hidden>
-              Установить на телефон
+              Установить
             </button>
           </div>
           <div class="settings__save">
-            <p class="settings__save-title">Прогресс и перенос</p>
+            <p class="settings__save-title">Прогресс</p>
             <div class="settings__save-actions">
-              <button id="btn-save-export" class="btn btn--ghost" type="button">Сохранить копию</button>
-              <button id="btn-save-import" class="btn btn--ghost" type="button">Загрузить копию</button>
+              <button id="btn-save-export" class="btn btn--ghost" type="button">Копия</button>
+              <button id="btn-save-import" class="btn btn--ghost" type="button">Загрузить</button>
             </div>
             <input id="save-import" type="file" accept="application/json,.json" hidden />
             <p id="save-status" class="modal__fine" aria-live="polite">
-              Прогресс хранится в этом браузере бессрочно. Копия в файле перенесёт его на другое устройство.
+              Хранится в браузере. Копия — для переноса.
             </p>
           </div>
-          <p class="modal__fine">Настройки сохраняются на этом устройстве.</p>
+          <button id="btn-reset" class="linkbtn linkbtn--muted settings__reset" type="button">Сбросить прогресс</button>
           <button class="btn btn--primary modal__cta" data-close="settings" type="button">Готово</button>
         </div>
       </div>
@@ -368,24 +340,9 @@
           <h2 id="about-title">Об игре</h2>
           <p class="modal__text">
             «ОМСК 347» — короткая аркада о вечерней смене омской маршрутки.
-            Любинский проспект, Ленинградский мост и Левый берег собраны в один
-            непрерывный маршрут одного вечернего рейса.
-            Механика, визуал и звук выросли из одной идеи: город — это люди,
-            которых нужно довезти домой.
+            Любинский, Иртыш, Левый берег. Город — это люди, которых нужно довезти домой.
           </p>
-          <p class="modal__text">
-            В салоне — 24 пассажира со своими именами, репликами и остановками.
-            На дороге — 23 ситуации: трамвай, перекрытие, светофор, ветер, таксист, снегоуборщик, собака, пассажиры и другие:
-            два варианта, видимая цена и последствия в газете. Пять лучших рейсов
-            остаются в архиве автопарка — их можно повторить с тем же вечером.
-            Игра ставится на телефон как PWA и работает офлайн.
-          </p>
-          <p class="modal__text">
-            Вся графика и звук созданы специально для проекта. Шрифты — Onest и
-            Unbounded под лицензией SIL OFL. Полный список технологий и
-            ИИ-инструментов — в README репозитория.
-          </p>
-          <p class="modal__fine">Команда: Рябченко Иван, Бабикова София · 0+ · 436-ФЗ · без жестокости, рекламы и сторонних материалов.</p>
+          <p class="modal__fine">Рябченко Иван · Бабикова София · 0+ · 436-ФЗ. Графика и звук — оригинальные, шрифты — SIL OFL, ИИ-инструменты указаны в README.</p>
           <button class="btn btn--primary modal__cta" data-close="about" type="button">Закрыть</button>
         </div>
       </div>
@@ -393,7 +350,6 @@
       <div id="modal-salon" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="salon-title">
         <div class="modal__panel">
           <button class="modal__close" data-close="salon" type="button" aria-label="Закрыть">×</button>
-          <p class="eyebrow">кто едет в 347-м</p>
           <h2 id="salon-title">Салон</h2>
           <div class="salon-list" id="salon-list"></div>
           <p class="modal__fine" id="salon-fine">Салон пуст.</p>
@@ -407,7 +363,7 @@
           <p class="eyebrow">архив автопарка №7</p>
           <h2 id="records-title">Лучшие рейсы</h2>
           <ol class="records" id="records-list"></ol>
-          <p class="modal__fine" id="records-fine">Пока пусто. Первый рейс ещё впереди.</p>
+          <p class="modal__fine" id="records-fine">Пусто</p>
           <button class="btn btn--primary modal__cta" data-close="records" type="button">Закрыть</button>
         </div>
       </div>
