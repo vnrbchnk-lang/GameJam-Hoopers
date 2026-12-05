@@ -185,6 +185,15 @@ await page.evaluate(() => {
 await page.waitForTimeout(850);
 await page.screenshot({ path: path.join(out, '04-result.png') });
 
+// Архив лучших рейсов: тот же рейс уже лёг в пятёрку.
+await page.click('#btn-result-menu');
+await page.waitForTimeout(350);
+await page.click('#btn-records');
+await page.waitForTimeout(450);
+await page.screenshot({ path: path.join(out, '08-records.png') });
+await page.click('#modal-records [data-close="records"]');
+await page.waitForTimeout(200);
+
 // Телефон: portrait 390×844 — основной мобильный режим.
 const mobile = await browser.newContext({
   viewport: { width: 390, height: 844 },

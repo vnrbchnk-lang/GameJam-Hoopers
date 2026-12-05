@@ -29,19 +29,40 @@ export class Hud {
   private readonly district = el('hud-district');
   private readonly salonButton = el('btn-salon');
   private readonly combo = el('combo');
+  private readonly routeCard = el('hud-route');
+  private readonly rightButton = document.getElementById('btn-right');
+  private readonly brakeButton = document.getElementById('btn-brake');
   private lastDistrict = '';
   private lastSalonSignature = '';
 
   constructor(hooks: HudHooks) {
     this.hooks = hooks;
+    // Радио и обучение встают сразу под панелью, какой бы высоты она ни была.
+    const hud = document.querySelector<HTMLElement>('.hud');
+    if (hud && 'ResizeObserver' in window) {
+      const sync = (): void => {
+        document.documentElement.style.setProperty(
+          '--hud-bottom',
+          `${Math.round(hud.getBoundingClientRect().bottom)}px`,
+        );
+      };
+      new ResizeObserver(sync).observe(hud);
+      sync();
+    }
   }
 
   buildDots(route: RouteDef): void {
     this.dots.innerHTML = '';
     for (const stop of route.stops) {
+      const marker = document.createElement('span');
+      marker.className = 'hud__stop';
+      marker.title = stop.name;
+      marker.style.left = `${Math.min(100, (stop.at / route.finalAt) * 100)}%`;
       const dot = document.createElement('i');
-      dot.title = stop.name;
-      this.dots.appendChild(dot);
+      const label = document.createElement('em');
+      label.textContent = stop.name;
+      marker.append(dot, label);
+      this.dots.appendChild(marker);
     }
   }
 
@@ -90,11 +111,20 @@ export class Hud {
     const dots = this.dots.children;
     for (let i = 0; i < dots.length; i += 1) {
       const dot = dots[i] as HTMLElement;
-      dot.className = '';
+      dot.className = 'hud__stop';
       if (state.served[i]) dot.classList.add('is-passed');
       else if (state.missed[i]) dot.classList.add('is-missed');
       else if (i === state.nextStop) dot.classList.add('is-next');
     }
+    // Подсказка телом: к остановке — вниз, у остановки — тормоз.
+    const laneReady = state.laneFloat > 1.55;
+    const approaching = dist > 0 && dist < 5000;
+    const braking = dist > 0 && dist < 1800 && state.speed > 30;
+    this.routeCard.classList.toggle('is-near', approaching);
+    this.routeCard.classList.toggle('is-close', braking);
+    this.routeCard.classList.toggle('is-lane-ready', laneReady);
+    this.rightButton?.classList.toggle('is-cue', approaching && !laneReady);
+    this.brakeButton?.classList.toggle('is-cue', braking && laneReady);
     const d = districtAt(state.z);
     if (d.id !== this.lastDistrict) {
       this.lastDistrict = d.id;

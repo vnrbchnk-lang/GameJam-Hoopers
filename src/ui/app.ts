@@ -6,7 +6,7 @@ import type { GameEvent, GameState, RunOptions } from '../game/types';
 import { Scene } from '../render/scene';
 import { clamp, pad2, plural } from '../utils/math';
 import { loadSave, requestPersistentStorage, resetSave, writeSave } from '../persistence/save';
-import type { SaveData } from '../persistence/schema';
+import { MAX_RECORDS, type SaveData } from '../persistence/schema';
 import { downloadSave, readSaveFile } from '../persistence/transfer';
 import { el } from './dom';
 import { Feedback } from './components/feedback';
@@ -14,6 +14,7 @@ import { Hud } from './components/hud';
 import { Tutorial } from './components/tutorial';
 import { EventCard } from './components/eventCard';
 import { renderSalon } from './components/salon';
+import { bindRecords, renderRecords } from './components/records';
 import { buildResultView, paintResult, type ResultElements } from './screens/result';
 import {
   enterFullscreen,
@@ -170,6 +171,8 @@ export class App {
     el('btn-howto').addEventListener('click', () => this.openModal('modal-howto'));
     el('btn-settings').addEventListener('click', () => this.openModal('modal-settings'));
     el('btn-about').addEventListener('click', () => this.openModal('modal-about'));
+    el('btn-records').addEventListener('click', () => this.openRecords());
+    bindRecords(el('records-list'), (seed) => this.replaySeed(seed));
     el('btn-reset').addEventListener('click', () => {
       if (!window.confirm('Сбросить рекорды, настройки и память о событиях? Это нельзя отменить.')) return;
       this.save = resetSave();
@@ -359,6 +362,23 @@ export class App {
     this.openModal('modal-salon');
   }
 
+  private openRecords(): void {
+    renderRecords(
+      el('records-list'),
+      document.getElementById('records-fine'),
+      this.save.records,
+    );
+    this.openModal('modal-records');
+  }
+
+  /** Повторить вечер из архива: тот же seed, те же события и трафик. */
+  private replaySeed(seed: number): void {
+    if (this.screen === 'loading') return;
+    this.closeAllModals();
+    void enterFullscreen();
+    this.launchRun(seed >>> 0);
+  }
+
   private renderSalon(): void {
     const list = document.getElementById('salon-list');
     const fine = document.getElementById('salon-fine');
@@ -371,12 +391,14 @@ export class App {
   }
 
   private updateSaveUi(): void {
-    const best = document.getElementById('menu-best');
-    if (!best) return;
-    best.innerHTML =
+    const html =
       this.save.bestScore > 0
         ? `рекорд: <b>${this.save.bestScore.toLocaleString('ru-RU')}</b> · ${'★'.repeat(this.save.bestStars)}${'☆'.repeat(3 - this.save.bestStars)}`
         : 'рекорд: —';
+    const best = document.getElementById('menu-best');
+    if (best) best.innerHTML = html;
+    const inline = document.getElementById('menu-best-inline');
+    if (inline) inline.innerHTML = html;
   }
 
   private toggleSound(): void {
@@ -776,6 +798,20 @@ export class App {
       this.save.bestStars = Math.max(this.save.bestStars, res.stars);
       this.save.bestDelivered = Math.max(this.save.bestDelivered, res.delivered);
       this.save.bestMoney = Math.max(this.save.bestMoney, res.money);
+      this.save.records = [
+        ...this.save.records,
+        {
+          score: res.score,
+          stars: res.stars,
+          delivered: res.delivered,
+          money: res.money,
+          condition: res.condition,
+          date: Date.now(),
+          seed: this.runSeed,
+        },
+      ]
+        .sort((a, b) => b.score - a.score || b.date - a.date)
+        .slice(0, MAX_RECORDS);
     }
     const plan = this.model.state.eventPlan;
     this.save.recentEvents = [...new Set([...this.save.recentEvents, ...plan])].slice(-RECENT_EVENTS);
@@ -783,6 +819,8 @@ export class App {
     this.updateSaveUi();
 
     paintResult(this.resultEls, buildResultView(res, prevBest));
+    const date = document.getElementById('result-date');
+    if (date) date.textContent = new Date().toLocaleDateString('ru-RU');
     this.resultEls.share.textContent = 'Поделиться';
     el('btn-again').textContent = 'Ещё рейс';
     this.showScreen('result');

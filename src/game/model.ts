@@ -312,9 +312,12 @@ export class GameModel {
         }
         if (!s.hinted[i]) {
           s.hinted[i] = true;
-          if (!nearLane) {
-            s.events.push({ type: 'hint', text: 'Остановка: прижмись к тротуару — нижняя полоса' });
-          }
+          s.events.push({
+            type: 'hint',
+            text: nearLane
+              ? 'Остановка: сбрось скорость — жми тормоз'
+              : 'Остановка: прижмись к тротуару — нижняя полоса',
+          });
         }
       }
 

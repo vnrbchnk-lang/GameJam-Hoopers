@@ -32,34 +32,43 @@
   box-shadow: none;
 }
 
-.hud__dots i {
+.hud__stop i {
   width: 10px;
   height: 10px;
   border: 2px solid var(--paper);
   background: var(--ink);
 }
 
-.hud__dots i.is-passed {
+.hud__stop.is-passed i {
   background: var(--yellow);
   border-color: var(--ink);
 }
 
-.hud__dots i.is-missed {
+.hud__stop.is-missed i {
   background: var(--red);
   border-color: var(--ink);
 }
 
-.hud__dots i.is-next {
+.hud__stop.is-next i {
+  border-color: var(--paper);
   box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.35);
 }
 
+.hud__stop em {
+  color: rgba(246, 239, 223, 0.58);
+}
+
+.hud__stop.is-next em {
+  color: var(--yellow);
+}
+
 .pausebtn {
-  width: 42px;
-  height: 42px;
+  width: 25px;
+  height: 25px;
   border: 2px solid var(--paper);
-  border-radius: 11px;
+  border-radius: 7px;
   background: #0a111a;
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  box-shadow: none;
   backdrop-filter: none;
 }
 
@@ -629,4 +638,51 @@
   border-color: var(--ink);
   color: var(--ink);
   background: var(--yellow);
+}
+
+/* ---------- подсказка остановки ---------- */
+
+.hud__route.is-near {
+  border-color: var(--yellow);
+}
+
+.hud__route.is-near #hud-distance {
+  color: var(--yellow-2);
+}
+
+.hud__route.is-near:not(.is-lane-ready) #hud-distance::after {
+  content: ' ↓';
+}
+
+.hud__route.is-close {
+  animation: stop-cue 0.9s ease-in-out infinite;
+}
+
+.hud__route.is-close #hud-distance {
+  color: var(--red-2);
+}
+
+@keyframes stop-cue {
+  0%, 100% { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38); }
+  50% { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38), 0 0 0 4px rgba(245, 196, 81, 0.28); }
+}
+
+.touch__btn.is-cue,
+.touch__brake.is-cue {
+  animation: control-cue 0.9s ease-in-out infinite;
+}
+
+.touch__btn.is-cue {
+  border-color: var(--yellow);
+  background: #17212c;
+}
+
+.touch__brake.is-cue {
+  border-color: var(--yellow);
+  background: #3a1b12;
+}
+
+@keyframes control-cue {
+  0%, 100% { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.42); }
+  50% { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.42), 0 0 0 5px rgba(245, 196, 81, 0.3); }
 }

@@ -14,12 +14,12 @@
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <meta
       name="description"
-      content="ОМСК 347 — вечерний рейс. Аркадная игра о самой атмосферной маршрутке Омска: три рейса, события с выбором, автопарк и пассажиры, которых надо довезти домой."
+      content="ОМСК 347 — вечерний рейс. Аркада об омской маршрутке: Любинский, Ленинградский мост и Левый берег, пассажиры с историями и дорожные события с выбором."
     />
     <meta property="og:title" content="ОМСК 347 — вечерний рейс" />
     <meta
       property="og:description"
-      content="Одна смена. Шесть остановок. Один город. Аркада для Game Jam 2026."
+      content="Один вечерний рейс. Шесть остановок. Один город. Аркада для Game Jam 2026."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://raw.githubusercontent.com/vnrbchnk-lang/GameJam-Hoopers/main/screenshots/og-cover.png" />
@@ -89,8 +89,9 @@
               <button id="btn-howto" class="btn btn--ghost" type="button">Как играть</button>
             </div>
             <p class="menu__note reveal" style="--d: 0.44s">
-              <span>рейс ~4 мин</span><span>20 событий</span><span>клавиатура / тач</span>
+              <span>рейс ~4 мин</span><span>23 события</span><span>клавиатура / тач</span>
             </p>
+            <p class="menu__best reveal" id="menu-best-inline" style="--d: 0.48s">рекорд: —</p>
           </div>
 
           <aside class="ticket reveal" style="--d: 0.5s" aria-label="Маршрут смены">
@@ -117,6 +118,7 @@
 
         <footer class="menu__foot">
           <button id="btn-about" class="linkbtn" type="button">Об игре и авторах</button>
+          <button id="btn-records" class="linkbtn" type="button">Лучшие рейсы</button>
           <button id="btn-reset" class="linkbtn linkbtn--muted" type="button">Сбросить прогресс</button>
         </footer>
       </section>
@@ -125,7 +127,7 @@
       <section id="screen-game" class="screen screen--game" aria-label="Игра">
         <div class="hud">
           <div class="hud__row">
-            <div class="hud__route">
+            <div class="hud__route" id="hud-route">
               <div class="plate">347</div>
               <div class="hud__next">
                 <span class="hud__label">следующая</span>
@@ -136,9 +138,10 @@
             </div>
 
             <div class="hud__clock">
-              <span id="hud-time">18:40</span>
+              <button id="btn-pause" class="pausebtn" type="button" aria-label="Пауза">Ⅱ</button>
+              <span class="hud__clock-now" id="hud-time">18:40</span>
               <div class="hud__timer"><i id="hud-timer-fill"></i></div>
-              <span id="hud-timer-label">5:00</span>
+              <span class="hud__clock-left" id="hud-timer-label">5:00</span>
             </div>
 
             <div class="hud__stats">
@@ -198,6 +201,7 @@
               <div id="event-icon" class="event__icon" aria-hidden="true"></div>
               <h2 id="event-title">Событие</h2>
             </div>
+            <p id="event-prompt" class="event__prompt"></p>
             <div id="event-choices" class="event__choices"></div>
             <div class="event__timer"><i id="event-timer-fill"></i></div>
           </div>
@@ -223,8 +227,6 @@
           <span><kbd>Esc</kbd> пауза</span>
         </div>
 
-        <button id="btn-pause" class="pausebtn" type="button" aria-label="Пауза">Ⅱ</button>
-
         <div id="pause" class="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <div class="modal__panel">
             <p class="eyebrow">рейс на паузе</p>
@@ -249,7 +251,7 @@
                 <span class="paper__city">ОМСК</span>
                 <h2>ВЕЧЕРНИЙ РЕЙС</h2>
               </div>
-              <div class="paper__date">04.12.2026<br /><span>вечерний выпуск</span></div>
+              <div class="paper__date"><span id="result-date">05.12.2026</span><br /><span>вечерний выпуск</span></div>
             </header>
             <div class="paper__rule"></div>
             <p class="paper__kicker" id="result-kicker">СМЕНА ЗАКРЫТА</p>
@@ -373,9 +375,10 @@
           </p>
           <p class="modal__text">
             В салоне — 24 пассажира со своими именами, репликами и остановками.
-            На дороге — 20 ситуаций: трамвай, перекрытие, светофор, ветер, таксист, снегоуборщик, собака, пассажиры и другие:
-            два варианта, видимая цена и последствия в газете. Игра ставится
-            на телефон как PWA и работает офлайн.
+            На дороге — 23 ситуации: трамвай, перекрытие, светофор, ветер, таксист, снегоуборщик, собака, пассажиры и другие:
+            два варианта, видимая цена и последствия в газете. Пять лучших рейсов
+            остаются в архиве автопарка — их можно повторить с тем же вечером.
+            Игра ставится на телефон как PWA и работает офлайн.
           </p>
           <p class="modal__text">
             Вся графика и звук созданы специально для проекта. Шрифты — Onest и
@@ -395,6 +398,17 @@
           <div class="salon-list" id="salon-list"></div>
           <p class="modal__fine" id="salon-fine">Салон пуст.</p>
           <button id="btn-salon-close" class="btn btn--primary modal__cta" type="button">За руль</button>
+        </div>
+      </div>
+
+      <div id="modal-records" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="records-title">
+        <div class="modal__panel">
+          <button class="modal__close" data-close="records" type="button" aria-label="Закрыть">×</button>
+          <p class="eyebrow">архив автопарка №7</p>
+          <h2 id="records-title">Лучшие рейсы</h2>
+          <ol class="records" id="records-list"></ol>
+          <p class="modal__fine" id="records-fine">Пока пусто. Первый рейс ещё впереди.</p>
+          <button class="btn btn--primary modal__cta" data-close="records" type="button">Закрыть</button>
         </div>
       </div>
 

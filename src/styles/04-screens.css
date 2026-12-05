@@ -707,6 +707,92 @@
   line-height: 1.5;
 }
 
+/* ---------- архив лучших рейсов ---------- */
+
+#records-title {
+  font-size: clamp(28px, 2.6vw, 38px);
+}
+
+.records {
+  display: grid;
+  max-height: min(52vh, 420px);
+  margin: 18px 0 14px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid rgba(8, 14, 22, 0.14);
+}
+
+.record__place {
+  color: rgba(8, 14, 22, 0.3);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.record:first-child .record__place {
+  color: #a23c2b;
+}
+
+.record__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.record__copy b {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.record__copy span {
+  overflow: hidden;
+  color: rgba(8, 14, 22, 0.58);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record__replay {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.record__replay:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.record__replay:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
 .paper__people {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -899,7 +985,7 @@ body.is-standalone .screen--menu {
     width: min(94vw, 640px);
   }
   .radio {
-    top: 122px;
+    top: calc(var(--hud-bottom, 150px) + 8px);
     max-width: 76vw;
   }
   .paper__body {
@@ -955,7 +1041,7 @@ body.is-standalone .screen--menu {
   }
   .hud__stats {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
   }
   .stat {
@@ -967,26 +1053,39 @@ body.is-standalone .screen--menu {
   }
   .stat {
     grid-template-columns: auto auto;
-    padding: 2px 7px;
+    padding: 2px 4px;
   }
   .stat b {
-    font-size: 12px;
+    font-size: 15px;
   }
   .plate {
-    width: 48px;
-    height: 36px;
-    font-size: 17px;
+    width: 44px;
+    height: 34px;
+    font-size: 16px;
   }
   .hud__next strong {
-    max-width: 12ch;
-    font-size: 11px;
+    max-width: 13ch;
+    font-size: 13px;
+  }
+  .hud__label {
+    font-size: 9px;
+  }
+  #hud-distance {
+    font-size: 12px;
+  }
+  .hud__exit {
+    font-size: 9px;
   }
   .hud__clock {
-    min-width: 96px;
+    min-width: 104px;
     padding: 7px 9px;
+    gap: 3px;
   }
-  #hud-time {
-    font-size: 14px;
+  .hud__clock-now {
+    font-size: 9px;
+  }
+  .hud__clock-left {
+    font-size: 20px;
   }
   .paper {
     padding: 20px 16px 18px;
@@ -1194,11 +1293,11 @@ body.is-standalone .screen--menu {
     padding: 5px 8px 6px;
     gap: 3px;
   }
-  #hud-time {
-    font-size: 13px;
+  .hud__clock-now {
+    font-size: 9px;
   }
-  #hud-timer-label {
-    font-size: 7px;
+  .hud__clock-left {
+    font-size: 17px;
   }
   .hud__stats {
     padding: 3px 2px;
@@ -1227,14 +1326,13 @@ body.is-standalone .screen--menu {
     display: none;
   }
   .pausebtn {
-    top: 70px;
-    width: 30px;
-    height: 30px;
-    font-size: 10px;
+    width: 22px;
+    height: 22px;
+    font-size: 8px;
   }
   .radio {
-    top: 76px;
-    padding: 9px 12px;
+    top: calc(var(--hud-bottom, 100px) + 7px);
+    padding: 8px 12px;
     max-width: 62vw;
   }
   .radio p {
@@ -1619,23 +1717,20 @@ body.is-standalone .screen--menu {
   .hud__stats .stat__icon {
     display: block;
     grid-row: auto;
-    font-size: 10px;
-  }
-  .hud__stats .stat b {
     font-size: 12px;
   }
-  .hud__stats {
-    margin-right: 34px;
+  .hud__stats .stat b {
+    font-size: 15px;
   }
   .toast {
-    font-size: 10px;
+    font-size: 11px;
     padding: 8px 10px;
     max-width: min(320px, 78vw);
   }
   .toasts {
     left: auto;
     right: max(12px, var(--safe-r));
-    bottom: calc(196px + var(--safe-b));
+    bottom: calc(244px + var(--safe-b));
     top: auto;
     max-width: 72vw;
   }
@@ -1643,14 +1738,14 @@ body.is-standalone .screen--menu {
 
 @media (orientation: portrait) {
   .radio {
-    max-width: min(252px, calc(100vw - 152px));
+    max-width: min(520px, calc(100vw - 24px));
   }
   .radio p {
-    font-size: 13px;
+    font-size: 14px;
   }
   .combo {
     top: auto;
-    bottom: calc(230px + var(--safe-b));
+    bottom: calc(214px + var(--safe-b));
   }
 }
 
@@ -1714,6 +1809,14 @@ body.is-standalone .screen--menu {
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 0.98;
+}
+
+.event__prompt {
+  max-width: none;
+  margin: 0 22px 15px;
+  color: rgba(8, 14, 22, 0.66);
+  font-size: clamp(13px, 1.05vw, 15px);
+  line-height: 1.45;
 }
 
 .event__choices {
@@ -1807,16 +1910,16 @@ body.is-standalone .screen--menu {
 /* ---------- диспетчер: короткая реплика крупным шрифтом ---------- */
 
 .radio {
-  top: 122px;
+  top: calc(var(--hud-bottom, 150px) + 10px);
   left: clamp(12px, 2vw, 28px);
-  max-width: min(520px, 64vw);
-  padding: 12px 18px 14px;
+  max-width: min(540px, 66vw);
+  padding: 10px 15px 12px;
   border: 3px solid var(--ink);
   border-left: 3px solid var(--ink);
   border-radius: 12px 14px 14px 7px;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 7px 7px 0 rgba(8, 14, 22, 0.45);
+  box-shadow: 6px 6px 0 rgba(8, 14, 22, 0.45);
   backdrop-filter: none;
   transform: translateX(-10px) rotate(-0.4deg);
 }
@@ -1826,25 +1929,25 @@ body.is-standalone .screen--menu {
 }
 
 .radio__wave {
-  width: 22px;
-  height: 22px;
+  width: 17px;
+  height: 17px;
   margin-top: 1px;
-  border: 3px solid var(--red);
-  background: radial-gradient(circle, var(--red) 0 3px, transparent 4px);
+  border: 2px solid var(--red);
+  background: radial-gradient(circle, var(--red) 0 2px, transparent 3px);
 }
 
 .radio b {
   color: var(--red);
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.16em;
 }
 
 .radio p {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: var(--ink);
-  font-size: clamp(18px, 1.35vw, 22px);
+  font-size: clamp(15px, 1.15vw, 19px);
   font-weight: 650;
-  line-height: 1.28;
+  line-height: 1.3;
   letter-spacing: -0.01em;
 }
 
@@ -1914,6 +2017,10 @@ body.is-standalone .screen--menu {
   .event__head h2 {
     font-size: clamp(22px, 6.2vw, 29px);
   }
+  .event__prompt {
+    margin: 0 13px 11px;
+    font-size: 13px;
+  }
   .event__choices {
     grid-template-columns: 1fr;
     padding: 0 13px;
@@ -1927,39 +2034,41 @@ body.is-standalone .screen--menu {
     margin: 11px 13px 0;
   }
   .radio {
-    top: 120px;
-    max-width: min(292px, calc(100vw - 146px));
-    padding: 10px 13px 11px;
+    top: calc(var(--hud-bottom, 190px) + 8px);
+    left: max(12px, var(--safe-l));
+    right: max(12px, var(--safe-r));
+    max-width: none;
+    padding: 9px 12px 10px;
     border-width: 2px;
-    box-shadow: 5px 5px 0 rgba(8, 14, 22, 0.45);
+    box-shadow: 4px 4px 0 rgba(8, 14, 22, 0.45);
   }
   .radio__wave {
-    width: 18px;
-    height: 18px;
+    width: 15px;
+    height: 15px;
     border-width: 2px;
   }
   .radio p {
-    font-size: 15px;
-    line-height: 1.3;
+    font-size: 14px;
+    line-height: 1.32;
   }
 }
 
 @media (max-height: 620px) and (orientation: landscape) {
   .radio {
-    top: 96px;
-    max-width: min(430px, 54vw);
-    padding: 9px 14px 10px;
+    top: calc(var(--hud-bottom, 96px) + 7px);
+    max-width: min(460px, 58vw);
+    padding: 8px 13px 9px;
   }
   .radio__wave {
-    width: 18px;
-    height: 18px;
+    width: 15px;
+    height: 15px;
     border-width: 2px;
   }
   .radio b {
     font-size: 9px;
   }
   .radio p {
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.28;
   }
   .event__panel {

@@ -50,6 +50,41 @@ describe('схема сохранения', () => {
     const a = freshSave();
     const b = freshSave();
     a.recentEvents.push('tram');
+    a.records.push({
+      score: 100,
+      stars: 1,
+      delivered: 3,
+      money: 90,
+      condition: 80,
+      date: 1,
+      seed: 2,
+    });
     expect(b.recentEvents).toEqual([]);
+    expect(b.records).toEqual([]);
+  });
+
+  it('архив рейсов: чистит поля, сортирует по очкам и оставляет пять', () => {
+    const save = parseSave({
+      records: [
+        { score: 120, stars: 2, delivered: 10, money: 500, condition: 70, date: 10, seed: 7 },
+        { score: 'bad' },
+        null,
+        { score: 900, stars: 99, delivered: -4, money: -5, condition: 200, date: 20, seed: 42 },
+        { score: 300, stars: 1, delivered: 5, money: 100, condition: 60, date: 30, seed: 8 },
+        { score: 50, stars: 1, delivered: 2, money: 10, condition: 10, date: 40, seed: 9 },
+        { score: 400, stars: 2, delivered: 6, money: 200, condition: 50, date: 50, seed: 10 },
+        { score: 250, stars: 1, delivered: 4, money: 80, condition: 40, date: 60, seed: 11 },
+      ],
+    });
+    expect(save.records).toHaveLength(5);
+    expect(save.records.map((r) => r.score)).toEqual([900, 400, 300, 250, 120]);
+    expect(save.records[0]).toMatchObject({
+      stars: 3,
+      delivered: 0,
+      money: 0,
+      condition: 100,
+      seed: 42,
+    });
+    expect(save.records[4].seed).toBe(7);
   });
 });

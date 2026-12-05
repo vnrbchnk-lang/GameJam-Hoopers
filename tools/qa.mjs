@@ -184,18 +184,31 @@ async function run(name, browserType, viewport, options = {}) {
       kicker: document.getElementById('result-kicker').textContent,
       stars: [...document.querySelectorAll('#result-stars i')].filter((e) => e.classList.contains('is-on')).length,
       people: document.querySelectorAll('#result-people .paper__person').length,
-      best: JSON.parse(localStorage.getItem('omsk347.save.v4') ?? '{}').bestScore,
-      recent: JSON.parse(localStorage.getItem('omsk347.save.v4') ?? '{}').recentEvents ?? [],
+      best: JSON.parse(localStorage.getItem('omsk347.save.v5') ?? '{}').bestScore,
+      recent: JSON.parse(localStorage.getItem('omsk347.save.v5') ?? '{}').recentEvents ?? [],
+      records: JSON.parse(localStorage.getItem('omsk347.save.v5') ?? '{}').records ?? [],
     }));
     if (!result.active || result.stars < 1) throw new Error('итоговый экран не открылся');
     if (result.people < 1) throw new Error('истории пассажиров не попали в газету');
     if (!result.kicker.includes('РЕЙС')) throw new Error('газета не в формате одного рейса');
     if (typeof result.best !== 'number' || result.best <= 0) throw new Error('рекорд не сохранился');
     if (!Array.isArray(result.recent) || result.recent.length === 0) throw new Error('память событий не записалась');
+    if (!Array.isArray(result.records) || result.records.length === 0) throw new Error('архив рейсов не записался');
 
-    // Новый рейс не должен повторять только что увиденные события.
+    // Архив лучших рейсов открывается из меню.
     await page.click('#btn-result-menu');
     await page.waitForTimeout(250);
+    await page.click('#btn-records');
+    await page.waitForTimeout(200);
+    const archive = await page.evaluate(() => ({
+      open: document.getElementById('modal-records').classList.contains('is-open'),
+      rows: document.querySelectorAll('#records-list .record').length,
+    }));
+    if (!archive.open || archive.rows < 1) throw new Error('архив рейсов не открылся');
+    await page.click('#modal-records [data-close="records"]');
+    await page.waitForTimeout(150);
+
+    // Новый рейс не должен повторять только что увиденные события.
     await page.click('#btn-start');
     await page.waitForTimeout(600);
     const nextPlan = await page.evaluate(() => window.__OMSK__.model.state.eventPlan);
@@ -239,7 +252,7 @@ async function run(name, browserType, viewport, options = {}) {
       null,
       { timeout: 4000 },
     );
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('omsk347.save.v4') ?? '{}'));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('omsk347.save.v5') ?? '{}'));
     if (stored.bestScore !== 4321 || stored.recentEvents?.[0] !== 'taxi') {
       throw new Error('импорт сохранения не записал прогресс');
     }

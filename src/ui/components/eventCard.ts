@@ -10,6 +10,7 @@ import { eventIconMarkup } from './eventIcons';
 export class EventCard {
   private readonly root: HTMLElement;
   private readonly title: HTMLElement;
+  private readonly prompt: HTMLElement;
   private readonly icon: HTMLElement;
   private readonly choices: HTMLElement;
   private readonly timerFill: HTMLElement;
@@ -18,6 +19,7 @@ export class EventCard {
   constructor(onChoice: (index: number) => void) {
     this.root = el('event');
     this.title = el('event-title');
+    this.prompt = el('event-prompt');
     this.icon = el('event-icon');
     this.choices = el('event-choices');
     this.timerFill = el('event-timer-fill');
@@ -35,6 +37,7 @@ export class EventCard {
   show(pending: PendingEvent): void {
     this.signature = pending.defId;
     this.title.textContent = pending.title;
+    this.prompt.textContent = pending.prompt;
     this.icon.innerHTML = eventIconMarkup(pending.visual);
     this.choices.replaceChildren();
     pending.choices.forEach((choice, index) => {
