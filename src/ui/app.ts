@@ -333,7 +333,7 @@ export class App {
     if (chip) chip.hidden = !installable;
     if (settings) {
       settings.hidden = this.install.installed;
-      settings.textContent = this.install.canPrompt ? 'Установить приложение' : 'Установить на телефон';
+      settings.textContent = 'Установить';
     }
   }
 
