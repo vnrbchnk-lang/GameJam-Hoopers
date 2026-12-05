@@ -2,98 +2,6 @@ import type { Palette } from './theme';
 import { rgba } from './theme';
 import { makeRng } from '../utils/math';
 
-interface Flake {
-  x: number;
-  y: number;
-  z: number;
-  size: number;
-  vy: number;
-  phase: number;
-}
-
-export class Snow {
-  private flakes: Flake[] = [];
-  private splashes: { x: number; y: number; t: number; size: number }[] = [];
-  private t = 0;
-
-  constructor(private count = 260) {
-    const rng = makeRng(2026);
-    for (let i = 0; i < count; i += 1) {
-      this.flakes.push({
-        x: rng(),
-        y: rng(),
-        z: 0.3 + rng() * 1.7,
-        size: 0.8 + rng() * 2.2,
-        vy: 14 + rng() * 38,
-        phase: rng() * Math.PI * 2,
-      });
-    }
-  }
-
-  update(dt: number, speed: number, windMul = 1): void {
-    this.t += dt;
-    const wind = (12 + speed * 0.18) * windMul;
-    for (const f of this.flakes) {
-      f.y += ((f.vy + speed * 0.22 * f.z) * dt) / 900;
-      f.x += (Math.sin(this.t * 0.7 + f.phase) * 0.012 + wind * 0.00003 * f.z) * dt;
-      if (f.y > 1.05) {
-        this.splashes.push({ x: f.x, y: 0.82 + Math.random() * 0.12, t: 0, size: f.size });
-        f.y = -0.05;
-        f.x = Math.random();
-      }
-      if (f.x > 1.05) f.x -= 1.1;
-    }
-    for (const s of this.splashes) s.t += dt;
-    this.splashes = this.splashes.filter((s) => s.t < 0.5);
-  }
-
-  draw(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    pal: Palette,
-    menu = false,
-    intensity = 1,
-  ): void {
-    const visible = Math.max(
-      40,
-      Math.min(this.flakes.length, Math.round((this.flakes.length * intensity) / 1.8)),
-    );
-    for (let index = 0; index < visible; index += 1) {
-      const f = this.flakes[index];
-      const px = f.x * w;
-      const py = f.y * h;
-      const alpha = 0.18 + f.z * 0.22;
-      ctx.fillStyle = `rgba(242,246,250,${alpha})`;
-      ctx.beginPath();
-      ctx.arc(px, py, f.size * f.z * (menu ? 1.2 : 1), 0, Math.PI * 2);
-      ctx.fill();
-      if (f.size > 2.4) {
-        ctx.strokeStyle = `rgba(242,246,250,${alpha * 0.35})`;
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(px - 2, py);
-        ctx.lineTo(px + 2, py);
-        ctx.stroke();
-      }
-    }
-    // Брызги у земли.
-    for (const s of this.splashes) {
-      const a = 0.18 * (1 - s.t / 0.5);
-      ctx.strokeStyle = `rgba(240,246,250,${a})`;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.arc(s.x * w, s.y * h, 2 + s.t * 12 * s.size, Math.PI, Math.PI * 2);
-      ctx.stroke();
-    }
-    void pal;
-  }
-
-  reset(): void {
-    this.splashes.length = 0;
-  }
-}
-
 export interface FloatText {
   x: number;
   y: number;
@@ -166,23 +74,6 @@ export class Effects {
       ctx.fillRect(s.x, s.y, s.size, s.size);
     }
     ctx.globalAlpha = 1;
-  }
-}
-
-export function drawSnowBurst(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  time: number,
-  speed: number,
-): void {
-  if (speed < 15) return;
-  for (let i = 0; i < 7; i += 1) {
-    const t = (time * 1.6 + i * 0.17) % 1;
-    ctx.fillStyle = `rgba(235,242,246,${0.14 * (1 - t)})`;
-    ctx.beginPath();
-    ctx.arc(x + 70 + t * 160, y + 48 - t * 24, 2 + t * 6, 0, Math.PI * 2);
-    ctx.fill();
   }
 }
 

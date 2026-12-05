@@ -659,7 +659,6 @@ export class App {
     this.runSeed = seed >>> 0;
     this.model.setRoute(this.route);
     this.model.reset(this.runSeed, this.runOptions(this.runSeed));
-    this.scene.snow.reset();
     this.scene.effects.texts.length = 0;
     this.scene.effects.shards.length = 0;
     this.paused = false;

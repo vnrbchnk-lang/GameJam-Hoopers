@@ -1,6 +1,7 @@
 import type { DistrictId } from '../game/types';
 import { hash2, makeRng } from '../utils/math';
 import { PALETTES, rgba, type Palette } from './theme';
+import { drawRoofCat } from './landmarks';
 
 const ROAD_TOP = 548;
 const FAR_BASE = 540;
@@ -283,7 +284,7 @@ function drawBrick(
   ctx.fillStyle = 'rgba(255,196,107,0.32)';
   ctx.fillRect(x + 25, base - 44, 28, 38);
   if (rng() > 0.35) {
-    const label = ['АПТЕКА', 'ЧАЙ', 'БУЛОЧНАЯ', 'РЕМОНТ', 'КНИГИ', 'ОМСК'][Math.floor(rng() * 6)];
+    const label = ['АПТЕКА', 'ЧАЙ', 'БУЛОЧНАЯ', 'РЕМОНТ', 'КНИГИ', 'ОМСК', 'ЛЮБИНСКИЙ', 'ИРТЫШ', 'ОМСКШИНА'][Math.floor(rng() * 9)];
     drawSign(ctx, label, x + w * 0.58, base - 68, Math.min(w * 0.5, 160), 25, '#171c22', pal.lamp);
   }
 }
@@ -409,7 +410,7 @@ function drawShop(
   ctx.beginPath();
   ctx.arc(x + w * 0.32, gy + 24, 6, 0, Math.PI * 2);
   ctx.fill();
-  const labels = ['ПЕЛЬМЕНИ', 'ШАУРМА', 'ЦВЕТЫ', 'КОФЕ', 'МОРОЖЕНОЕ', 'ХЛЕБ', 'РЕМОНТ'];
+  const labels = ['ПЕЛЬМЕНИ', 'ШАУРМА', 'ЦВЕТЫ', 'КОФЕ', 'МОРОЖЕНОЕ', 'ХЛЕБ', 'РЕМОНТ', 'СИБИРЬ', 'ЧАЙ', 'КНИГИ'];
   drawSign(
     ctx,
     labels[Math.floor(rng() * labels.length)],
@@ -677,6 +678,9 @@ export function drawMidCity(
       const tx = x + bw + 22;
       drawTree(ctx, tx, FAR_BASE, 26 + rng() * 16, pal, i);
     }
+    if (hash2(i, 71) > 0.87) {
+      drawRoofCat(ctx, x + bw * 0.35, FAR_BASE - bh - 1, 1.05);
+    }
     // Фонарь.
     if (rng() > 0.55) {
       drawLamp(ctx, x + bw + 60, FAR_BASE, 0.55, pal, time, false);
@@ -721,6 +725,9 @@ export function drawNearCity(
     ctx.fillRect(x, ROAD_TOP - 130, bw, 134);
     // Дерево у дома.
     if (rng() > 0.58) drawTree(ctx, x + bw + 18, ROAD_TOP + 4, 34 + rng() * 24, pal, i * 3);
+    if (hash2(i, 97) > 0.84) {
+      drawRoofCat(ctx, x + bw * 0.4, ROAD_TOP + 4 - bh - 1, 1.2);
+    }
   }
 }
 
@@ -806,6 +813,18 @@ export function drawTrolleyWires(
       else ctx.lineTo(x, baseY + sag);
     }
     ctx.stroke();
+  }
+  // Птицы на проводах — маленькая городская пасхалка.
+  for (let i = 0; i < 5; i += 1) {
+    const bx = ((i * 277 + off * 0.3) % (w + 120)) - 60;
+    const by = 360 + Math.sin((bx + off) * 0.004) * 5 - 3;
+    ctx.fillStyle = 'rgba(22,28,34,0.72)';
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 2.6, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(bx + 2.4, by - 1.2, 1.1, 0, Math.PI * 2);
+    ctx.fill();
   }
   // Опоры.
   const poleGap = 620;

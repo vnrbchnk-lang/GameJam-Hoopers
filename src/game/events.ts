@@ -954,6 +954,36 @@ export const SIDE_EVENTS: SideEventDef[] = [
     ],
   },
   {
+    id: 'lyuba',
+    at: 36_000,
+    route: 'evening-347',
+    title: 'Любочка у голубей',
+    visual: 'crowd',
+    choices: [
+      {
+        id: 'photo',
+        label: 'Сфотографировать на память',
+        hint: '−4 с · репутация +3',
+        effect: {
+          tone: 'good',
+          time: -4,
+          reputation: 3,
+          flags: ['lyuba_photo'],
+        },
+      },
+      {
+        id: 'pass',
+        label: 'Проехать по расписанию',
+        hint: '+1 с · репутация −1',
+        effect: {
+          tone: 'bad',
+          time: 1,
+          reputation: -1,
+        },
+      },
+    ],
+  },
+  {
     id: 'amur-fog',
     at: 34_000,
     route: 'night-amur',

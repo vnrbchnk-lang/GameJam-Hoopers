@@ -45,6 +45,27 @@ const EVENT_DECISION_TIME = 12;
 /** Событие срабатывает только рядом с точкой: телепорты в тестах его не будят. */
 const EVENT_WINDOW = 2600;
 
+/** Габариты и скорость для каждого типа машины. */
+const VEHICLE_PROFILES: Record<TrafficCar['kind'], { len: number; height: number; speed: [number, number] }> = {
+  car: { len: 190, height: 82, speed: [40, 55] },
+  hatch: { len: 165, height: 76, speed: [44, 56] },
+  truck: { len: 310, height: 120, speed: [33, 41] },
+  bus: { len: 360, height: 132, speed: [34, 40] },
+  snowplow: { len: 370, height: 140, speed: [19, 25] },
+  gazelle: { len: 250, height: 100, speed: [42, 50] },
+  paz: { len: 300, height: 120, speed: [36, 42] },
+  retro: { len: 215, height: 78, speed: [38, 46] },
+  uaz: { len: 205, height: 88, speed: [36, 44] },
+  pickup: { len: 250, height: 92, speed: [38, 46] },
+  taxi: { len: 190, height: 82, speed: [44, 56] },
+  ambulance: { len: 310, height: 122, speed: [48, 56] },
+  tractor: { len: 210, height: 110, speed: [16, 22] },
+  food: { len: 290, height: 112, speed: [32, 38] },
+  limo: { len: 430, height: 82, speed: [44, 52] },
+  scooter: { len: 120, height: 72, speed: [30, 38] },
+  wedding: { len: 235, height: 88, speed: [38, 46] },
+};
+
 /** Светофор: зелёный, жёлтый, красный. Полный цикл — 16 секунд. */
 const LIGHT_GREEN = 8;
 const LIGHT_YELLOW = 2;
@@ -871,6 +892,47 @@ export class GameModel {
     );
   }
 
+  /** Редкие и обычные машины: город должен удивлять, но не превращаться в цирк. */
+  private pickTrafficKind(district: string): TrafficCar['kind'] {
+    const rare = this.rng();
+    if (rare < 0.07) {
+      const roll = this.rng();
+      if (roll < 0.2) return 'ambulance';
+      if (roll < 0.36) return 'limo';
+      if (roll < 0.54) return 'food';
+      if (roll < 0.7) return 'tractor';
+      if (roll < 0.86) return 'scooter';
+      return 'wedding';
+    }
+    const roll = this.rng();
+    if (district === 'left') {
+      if (roll < 0.08) return 'bus';
+      if (roll < 0.22) return 'truck';
+      if (roll < 0.34) return 'paz';
+      if (roll < 0.46) return 'uaz';
+      if (roll < 0.58) return 'pickup';
+      if (roll < 0.68) return 'gazelle';
+      if (roll < 0.76) return 'retro';
+      if (roll < 0.86) return 'hatch';
+      return 'car';
+    }
+    if (district === 'bridge') {
+      if (roll < 0.08) return 'gazelle';
+      if (roll < 0.18) return 'hatch';
+      if (roll < 0.28) return 'taxi';
+      if (roll < 0.36) return 'retro';
+      if (roll < 0.44) return 'uaz';
+      return 'car';
+    }
+    if (roll < 0.14) return 'taxi';
+    if (roll < 0.26) return 'hatch';
+    if (roll < 0.38) return 'gazelle';
+    if (roll < 0.5) return 'uaz';
+    if (roll < 0.6) return 'retro';
+    if (roll < 0.68) return 'pickup';
+    return 'car';
+  }
+
   private spawnCar(z: number, district: string, forcePlow = false): void {
     const s = this.state;
     const lanes = [0, 1, 2].filter((lane) =>
@@ -878,42 +940,10 @@ export class GameModel {
     );
     if (lanes.length === 0) return;
     const lane = lanes[Math.floor(this.rng() * lanes.length)];
-    const kindRoll = this.rng();
-    let kind: TrafficCar['kind'] = 'car';
-    let len = 190;
-    let height = 82;
-    let speed = 40 + this.rng() * 15;
-    if (forcePlow) {
-      kind = 'snowplow';
-      len = 370;
-      height = 140;
-      speed = 22;
-    } else if (district === 'left' && kindRoll > 0.78) {
-      kind = 'truck';
-      len = 310;
-      height = 120;
-      speed = 33 + this.rng() * 8;
-    } else if (district === 'left' && kindRoll > 0.67) {
-      kind = 'paz';
-      len = 300;
-      height = 120;
-      speed = 36 + this.rng() * 6;
-    } else if (kindRoll > 0.7) {
-      kind = 'gazelle';
-      len = 250;
-      height = 100;
-      speed = 42 + this.rng() * 8;
-    } else if (kindRoll > 0.54) {
-      kind = 'hatch';
-      len = 165;
-      height = 76;
-      speed = 44 + this.rng() * 12;
-    } else if (district === 'left' && kindRoll < 0.1) {
-      kind = 'bus';
-      len = 360;
-      height = 132;
-      speed = 34 + this.rng() * 6;
-    }
+    const kind = forcePlow ? 'snowplow' : this.pickTrafficKind(district);
+    const profile = VEHICLE_PROFILES[kind];
+    const speed =
+      profile.speed[0] + this.rng() * Math.max(0.01, profile.speed[1] - profile.speed[0]);
     s.traffic.push({
       id: this.nextCarId++,
       lane,
@@ -924,8 +954,8 @@ export class GameModel {
       speed,
       kind,
       color: Math.floor(this.rng() * 6),
-      len,
-      height,
+      len: profile.len,
+      height: profile.height,
       hit: false,
       blink: 0,
       laneChangeIn: 3 + this.rng() * 6,
@@ -1063,13 +1093,17 @@ export class GameModel {
       if (Math.abs(car.z - s.z) >= overlap) continue;
       car.hit = true;
       const damage =
-        (car.kind === 'snowplow'
+        car.kind === 'snowplow'
           ? 18
-          : car.kind === 'truck' || car.kind === 'bus' || car.kind === 'paz'
-            ? 14
-            : car.kind === 'gazelle'
-              ? 12
-              : 10);
+          : car.kind === 'tractor'
+            ? 16
+            : car.kind === 'truck' || car.kind === 'bus' || car.kind === 'paz'
+              ? 14
+              : car.kind === 'gazelle' || car.kind === 'ambulance' || car.kind === 'limo'
+                ? 12
+                : car.kind === 'scooter'
+                  ? 5
+                  : 10;
       s.condition = Math.max(0, s.condition - this.weatherDamage(damage));
       s.speed = Math.min(s.speed, car.speed * 0.55);
       s.shake = 1;
@@ -1116,12 +1150,12 @@ export class GameModel {
     const scoreParts = [
       { label: 'выручка', value: Math.round(s.money) },
       { label: 'пассажиры', value: s.delivered * 22 },
-      { label: 'кузов', value: s.condition * 9 },
-      { label: 'время', value: s.timeLeft * 4 },
+      { label: 'кузов', value: Math.round(s.condition * 9) },
+      { label: 'время', value: Math.round(s.timeLeft * 4) },
       { label: 'идеальные', value: s.perfectStops * 30 },
       { label: 'остановки', value: s.stopsServed * 12 },
       { label: 'просьбы', value: s.requestsServed * 35 },
-      { label: 'репутация', value: s.reputation * 8 },
+      { label: 'репутация', value: Math.round(s.reputation * 8) },
       { label: 'жалобы', value: -complaints * 18 },
       { label: 'оставшиеся', value: -s.leftBehind * 4 },
       { label: 'ларёк', value: -s.requestsFailed * 12 },

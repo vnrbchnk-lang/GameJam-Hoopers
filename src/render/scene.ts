@@ -2,7 +2,7 @@ import type { GameState, LandmarkDef, RouteDef } from '../game/types';
 import { districtAt, ROUTE } from '../game/route';
 import { clamp } from '../utils/math';
 import { CanvasView } from './view';
-import { Snow, Effects, drawSpeedLines } from './effects';
+import { Effects, drawSpeedLines } from './effects';
 import { PALETTES, rgba, type Palette } from './theme';
 import {
   drawBridge,
@@ -34,6 +34,16 @@ import { drawSidewalkProps } from './props';
 import { drawEventProp } from './events';
 import { drawTrafficCrossings, drawTrafficSignals } from './lights';
 import { eventById } from '../game/events';
+import {
+  drawBarge,
+  drawChurch,
+  drawCircus,
+  drawFireTower,
+  drawLyuba,
+  drawMuseum,
+  drawStation,
+  drawTarskieGates,
+} from './landmarks';
 import { WEATHER } from '../game/weather';
 
 /**
@@ -42,7 +52,6 @@ import { WEATHER } from '../game/weather';
  */
 export class Scene {
   readonly view: CanvasView;
-  readonly snow = new Snow(160);
   readonly effects = new Effects();
   time = 0;
   calm = false;
@@ -91,7 +100,6 @@ export class Scene {
     setRoadLayout(w, h);
     const S = WORLD_SCALE;
     this.view.begin();
-    this.snow.update(dt, 0);
 
     this.drawBackdrop(ctx, w, state, 'center', 0, 12_000, true, route);
 
@@ -169,7 +177,6 @@ export class Scene {
     }
     drawSnowBank(ctx, w, 12_000, SIDEWALK_TOP + 14 * S, PALETTES.center);
     drawSnowBank(ctx, w, 14_400, ROAD_BOTTOM + 2 * S, PALETTES.center);
-    this.snow.draw(ctx, w, h, PALETTES.center, true);
   }
 
   renderGame(state: GameState, dt: number, route: RouteDef = ROUTE): void {
@@ -179,7 +186,6 @@ export class Scene {
     const S = WORLD_SCALE;
     this.view.begin();
     const weather = WEATHER[state.weather];
-    this.snow.update(dt, state.speed, weather.wind);
     this.effects.update(dt);
 
     const district = districtAt(state.z).id;
@@ -360,7 +366,6 @@ export class Scene {
     }
     this.effects.draw(ctx);
     drawSpeedLines(ctx, w, state.speed, this.time, pal);
-    this.snow.draw(ctx, w, h, pal, false, weather.snow);
 
     if (state.flash > 0) {
       ctx.fillStyle = `rgba(227,84,60,${state.flash * 0.22})`;
@@ -432,7 +437,24 @@ export class Scene {
     const S = WORLD_SCALE;
     for (const def of route.landmarks) {
       const dz = def.at - state.z;
-      const range = def.kind === 'sign' ? 3200 : def.kind === 'depot' ? 5200 : 6800;
+      const range =
+        def.kind === 'sign'
+          ? 3200
+          : def.kind === 'lyuba'
+            ? 4200
+            : def.kind === 'gates'
+              ? 5400
+              : def.kind === 'fire-tower'
+                ? 5600
+                : def.kind === 'circus'
+                  ? 6200
+                  : def.kind === 'museum' || def.kind === 'church'
+                    ? 6600
+                    : def.kind === 'station'
+                      ? 7400
+                      : def.kind === 'depot'
+                        ? 5200
+                        : 6800;
       if (Math.abs(dz) >= range) continue;
       const factor = def.kind === 'theater' || def.kind === 'depot' ? 1 : 0.9;
       const x = playerX + dz * factor * S + (def.offset ?? 0) * S;
@@ -440,12 +462,28 @@ export class Scene {
       const scale = def.scale ?? 1;
       ctx.save();
       ctx.globalAlpha = clamp(1 - Math.abs(dz) / range, 0, 1);
+      const landmarkS = S * scale;
+      const base = ROAD_TOP + 4 * S;
       if (def.kind === 'theater') {
-        drawTheater(ctx, x, ROAD_TOP + 4 * S, 760 * S * scale, 420 * S * scale, pal, 7);
+        drawTheater(ctx, x, base, 760 * S * scale, 420 * S * scale, pal, 7);
       } else if (def.kind === 'factory') {
-        drawFactory(ctx, x, ROAD_TOP + 4 * S, 700 * S * scale, 430 * S * scale, pal, 11);
+        drawFactory(ctx, x, base, 700 * S * scale, 430 * S * scale, pal, 11);
       } else if (def.kind === 'depot') {
-        drawDepot(ctx, x, ROAD_TOP + 4 * S, this.time, S * scale);
+        drawDepot(ctx, x, base, this.time, S * scale);
+      } else if (def.kind === 'gates') {
+        drawTarskieGates({ ctx, x, base, s: landmarkS, pal });
+      } else if (def.kind === 'fire-tower') {
+        drawFireTower({ ctx, x, base, s: landmarkS, pal });
+      } else if (def.kind === 'museum') {
+        drawMuseum({ ctx, x, base, s: landmarkS, pal });
+      } else if (def.kind === 'circus') {
+        drawCircus({ ctx, x, base, s: landmarkS, pal });
+      } else if (def.kind === 'station') {
+        drawStation({ ctx, x, base, s: landmarkS, pal });
+      } else if (def.kind === 'church') {
+        drawChurch({ ctx, x, base, s: landmarkS, pal });
+      } else if (def.kind === 'lyuba') {
+        drawLyuba({ ctx, x, base, s: landmarkS, pal });
       } else {
         this.drawBillboard(ctx, def, x, pal, S, route);
       }
@@ -527,6 +565,8 @@ export class Scene {
     ctx.fillRect(0, top, w, Math.max(1, 2 * S));
     ctx.fillStyle = 'rgba(10,18,25,0.55)';
     ctx.fillRect(0, bottom - 4 * S, w, 4 * S);
+    const bargeX = ((scroll * 0.06 + 1400 * S) % (w + 700 * S)) - 350 * S;
+    drawBarge(ctx, bargeX, top + 34 * S, S * 1.1);
     ctx.restore();
   }
 

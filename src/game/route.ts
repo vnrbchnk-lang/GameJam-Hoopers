@@ -124,8 +124,16 @@ const RADIO: RadioLine[] = [
     text: 'Любочка на месте, Степаныч в люке. У меня всё спокойно.',
   },
   {
+    at: 46_000,
+    text: 'Краеведческий музей. Колонны в снегу, как в открытке.',
+  },
+  {
     at: 50_000,
     text: 'Площадь. Каланча на месте, у меня тихо.',
+  },
+  {
+    at: 57_000,
+    text: 'Цирк. Купол блестит, дети уже дома.',
   },
   {
     at: 62_000,
@@ -136,8 +144,16 @@ const RADIO: RadioLine[] = [
     text: 'У меня на мосту ремонт. Левая полоса закрыта.',
   },
   {
+    at: 92_000,
+    text: 'Вокзал. Поезда по расписанию, не подрезай.',
+  },
+  {
     at: 96_000,
     text: 'Заводская. Крайняя закрыта, слышишь? Не гони.',
+  },
+  {
+    at: 109_000,
+    text: 'Собор на Заводской. Тихо, красиво, снег.',
   },
   {
     at: 106_000,
@@ -160,8 +176,15 @@ const LIGHTS: TrafficLightDef[] = [
 ];
 
 const LANDMARKS: LandmarkDef[] = [
-  { kind: 'sign', at: 7_000, offset: -180, scale: 0.9, title: 'ОМСК', subtitle: 'ГОРОД ТРУДОВОЙ ДОБЛЕСТИ' },
+  { kind: 'sign', at: 2_000, offset: -180, scale: 0.9, title: 'ОМСК', subtitle: 'ГОРОД ТРУДОВОЙ ДОБЛЕСТИ' },
+  { kind: 'gates', at: 9_000, offset: -310, scale: 0.95 },
   { kind: 'theater', at: 14_000, offset: -380, scale: 1 },
+  { kind: 'fire-tower', at: 27_000, offset: -330, scale: 0.95 },
+  { kind: 'lyuba', at: 36_000, offset: -250, scale: 1.05 },
+  { kind: 'museum', at: 48_000, offset: -360, scale: 0.92 },
+  { kind: 'circus', at: 58_000, offset: -350, scale: 0.95 },
+  { kind: 'station', at: 96_000, offset: -390, scale: 0.95 },
+  { kind: 'church', at: 112_000, offset: -300, scale: 0.95 },
   { kind: 'factory', at: 121_000, offset: -330, scale: 1 },
   { kind: 'depot', at: 146_000, offset: -350, scale: 1 },
 ];
@@ -303,7 +326,7 @@ const NIGHT_RADIO: RadioLine[] = [
   { at: 1_000, text: '347-й, добрый вечер. Ночной до Чкаловска. Снег, не гони.' },
   { at: 10_000, text: 'Амур. Котельные дымят, дорога узкая.' },
   { at: 34_000, text: 'Парк Победы. Фонари через один, аккуратнее.' },
-  { at: 54_000, text: 'Мост 60-летия. Ветер с Иртыша, на насте лёд.' },
+  { at: 54_000, text: 'Вокзал и мост 60-летия. Ветер с Иртыша, на насте лёд.' },
   { at: 72_000, text: 'На мосту ремонт. Правая закрыта, слышишь?' },
   { at: 94_000, text: 'Чкаловск. Собаки во дворах, не сигналь зря.' },
   { at: 112_000, text: 'Рынок уже закрыт. Люди едут домой.' },
@@ -318,8 +341,10 @@ const NIGHT_LIGHTS: TrafficLightDef[] = [
 ];
 
 const NIGHT_LANDMARKS: LandmarkDef[] = [
-  { kind: 'sign', at: 5_000, offset: -180, scale: 0.9, title: 'АМУР', subtitle: 'ЛЕВЫЙ БЕРЕГ · 22:10' },
+  { kind: 'sign', at: 2_500, offset: -180, scale: 0.9, title: 'АМУР', subtitle: 'ЛЕВЫЙ БЕРЕГ · 22:10' },
   { kind: 'factory', at: 30_000, offset: -330, scale: 1.05 },
+  { kind: 'station', at: 54_000, offset: -390, scale: 0.9 },
+  { kind: 'sign', at: 108_000, offset: -220, scale: 0.85, title: 'ЧКАЛОВСК', subtitle: 'ЧАСТНЫЙ СЕКТОР' },
   { kind: 'factory', at: 110_000, offset: -360, scale: 0.9 },
   { kind: 'depot', at: 146_000, offset: -350, scale: 1 },
 ];

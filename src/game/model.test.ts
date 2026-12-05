@@ -734,3 +734,18 @@ describe('последствия событий', () => {
     expect(m.state.doneEvents).toContain('regulars');
   });
 });
+
+describe('итоговая арифметика', () => {
+  it('не показывает дробные очки в разбивке', () => {
+    const m = model();
+    m.state.phase = 'arrived';
+    m.state.timeLeft = 230.7399999;
+    m.state.condition = 84.35;
+    m.state.reputation = 81.7;
+    const result = m.getResult();
+    expect(result.scoreParts.every((part) => Number.isInteger(part.value))).toBe(true);
+    expect(result.score).toBe(
+      result.scoreParts.reduce((sum, part) => sum + part.value, 0),
+    );
+  });
+});

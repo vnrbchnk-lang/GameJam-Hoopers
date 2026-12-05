@@ -163,7 +163,8 @@ export function paintResult(els: ResultElements, view: ResultView): void {
     const label = document.createElement('em');
     label.textContent = part.label;
     const value = document.createElement('b');
-    value.textContent = `${part.value > 0 ? '+' : ''}${part.value}`;
+    const rounded = Math.round(part.value);
+    value.textContent = `${rounded > 0 ? '+' : ''}${rounded}`;
     row.append(label, value);
     els.breakdown.appendChild(row);
   }

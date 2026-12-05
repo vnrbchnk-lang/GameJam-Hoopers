@@ -1,7 +1,7 @@
 {
   "name": "omsk-347",
   "private": true,
-  "version": "2.7.0",
+  "version": "2.7.1",
   "type": "module",
   "description": "ОМСК 347 — вечерний рейс. Аркадная игра для Game Jam 2026 (кейс «Омск»).",
   "scripts": {

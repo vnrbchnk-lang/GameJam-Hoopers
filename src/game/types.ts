@@ -89,7 +89,18 @@ export interface TrafficLightState {
   passed: boolean;
 }
 
-export type LandmarkKind = 'theater' | 'factory' | 'depot' | 'sign';
+export type LandmarkKind =
+  | 'theater'
+  | 'factory'
+  | 'depot'
+  | 'sign'
+  | 'gates'
+  | 'fire-tower'
+  | 'museum'
+  | 'circus'
+  | 'station'
+  | 'church'
+  | 'lyuba';
 
 /** Крупный объект города на фоне: театр, завод, автопарк, плакат. */
 export interface LandmarkDef {
@@ -242,7 +253,24 @@ export interface TrafficCar {
   laneT: number;
   z: number;
   speed: number;
-  kind: 'car' | 'hatch' | 'truck' | 'bus' | 'snowplow' | 'gazelle' | 'paz';
+  kind:
+    | 'car'
+    | 'hatch'
+    | 'truck'
+    | 'bus'
+    | 'snowplow'
+    | 'gazelle'
+    | 'paz'
+    | 'retro'
+    | 'uaz'
+    | 'pickup'
+    | 'taxi'
+    | 'ambulance'
+    | 'tractor'
+    | 'food'
+    | 'limo'
+    | 'scooter'
+    | 'wedding';
   color: number;
   len: number;
   height: number;

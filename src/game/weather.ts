@@ -10,10 +10,6 @@ export interface WeatherDef {
   speedMul: number;
   /** Множитель урона от ям, конусов и машин. */
   damageMul: number;
-  /** Плотность снега на экране. */
-  snow: number;
-  /** Боковой ветер: влияет на снег и ощущение скорости. */
-  wind: number;
   /** Как часто появляется лёд: 1 — как сейчас, 2 — вдвое чаще. */
   ice: number;
   /** Длительность заноса в секундах. */
@@ -33,8 +29,6 @@ export const WEATHER: Record<WeatherId, WeatherDef> = {
     short: 'ясно',
     speedMul: 1.04,
     damageMul: 0.9,
-    snow: 0.35,
-    wind: 0.6,
     ice: 0,
     slip: 1,
     fog: 0,
@@ -45,8 +39,6 @@ export const WEATHER: Record<WeatherId, WeatherDef> = {
     short: 'снег',
     speedMul: 1,
     damageMul: 1,
-    snow: 1,
-    wind: 1,
     ice: 1,
     slip: 1.5,
     fog: 0.06,
@@ -57,8 +49,6 @@ export const WEATHER: Record<WeatherId, WeatherDef> = {
     short: 'метель',
     speedMul: 0.92,
     damageMul: 1.1,
-    snow: 1.8,
-    wind: 1.9,
     ice: 1.35,
     slip: 1.8,
     fog: 0.18,
@@ -69,8 +59,6 @@ export const WEATHER: Record<WeatherId, WeatherDef> = {
     short: 'гололёд',
     speedMul: 0.96,
     damageMul: 1.15,
-    snow: 0.6,
-    wind: 1.1,
     ice: 2.2,
     slip: 2.4,
     fog: 0.04,

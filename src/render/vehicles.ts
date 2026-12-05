@@ -344,6 +344,51 @@ export function drawTrafficCar({ ctx, car, x, y, time, pal, scale = 1 }: CarArgs
     ctx.restore();
     return;
   }
+  if (car.kind === 'retro') {
+    drawRetro(ctx, car, col, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'uaz') {
+    drawUaz(ctx, car, col, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'pickup') {
+    drawPickup(ctx, car, col, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'ambulance') {
+    drawAmbulance(ctx, car, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'tractor') {
+    drawTractor(ctx, car, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'food') {
+    drawFoodTruck(ctx, car, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'limo') {
+    drawLimo(ctx, car, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'scooter') {
+    drawScooter(ctx, car, time);
+    ctx.restore();
+    return;
+  }
+  if (car.kind === 'wedding') {
+    drawWedding(ctx, car, col, time);
+    ctx.restore();
+    return;
+  }
 
   const L = car.len;
   const H = car.height;
@@ -402,6 +447,22 @@ export function drawTrafficCar({ ctx, car, x, y, time, pal, scale = 1 }: CarArgs
   ctx.ellipse(0, -H * 0.53, L * 0.24, 2.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Такси: шашечки и фонарь на крыше.
+  if (car.kind === 'taxi') {
+    ctx.fillStyle = 'rgba(246,239,223,0.9)';
+    for (let i = 0; i < 8; i += 1) {
+      if (i % 2 === 0) ctx.fillRect(-L * 0.4 + i * (L * 0.1), -H * 0.02, L * 0.07, H * 0.08);
+    }
+    ctx.fillStyle = '#f5c451';
+    roundRect(ctx, -L * 0.12, -H * 0.72, L * 0.28, H * 0.12, 3);
+    ctx.fill();
+    ctx.fillStyle = '#14181c';
+    ctx.font = `900 ${Math.max(6, H * 0.07)}px Onest, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ТАКСИ', L * 0.02, -H * 0.66);
+  }
+
   // Задние фонари.
   ctx.fillStyle = '#e8563f';
   ctx.fillRect(-L * 0.48, H * 0.02, 5, H * 0.12);
@@ -416,6 +477,304 @@ export function drawTrafficCar({ ctx, car, x, y, time, pal, scale = 1 }: CarArgs
   ctx.restore();
   void top;
   void pal;
+}
+
+function drawRetro(
+  ctx: CanvasRenderingContext2D,
+  car: TrafficCar,
+  col: { body: string; shade: string; glass: string },
+  time: number,
+): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.31, H * 0.3, H * 0.17, 8, time);
+  drawWheel(ctx, L * 0.3, H * 0.3, H * 0.17, 8, time);
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.48, H * 0.24);
+  ctx.lineTo(-L * 0.44, -H * 0.08);
+  ctx.quadraticCurveTo(-L * 0.3, -H * 0.42, -L * 0.04, -H * 0.44);
+  ctx.quadraticCurveTo(L * 0.22, -H * 0.4, L * 0.4, -H * 0.08);
+  ctx.lineTo(L * 0.46, H * 0.24);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, -H * 0.45, 0, H * 0.25);
+  g.addColorStop(0, col.body);
+  g.addColorStop(1, col.shade);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // Хром и окна.
+  ctx.fillStyle = 'rgba(225,228,220,0.75)';
+  ctx.fillRect(-L * 0.46, H * 0.02, L * 0.92, H * 0.05);
+  ctx.fillStyle = col.glass;
+  roundRect(ctx, -L * 0.28, -H * 0.34, L * 0.24, H * 0.2, 5);
+  ctx.fill();
+  roundRect(ctx, L * 0.02, -H * 0.33, L * 0.24, H * 0.19, 5);
+  ctx.fill();
+  // Круглые фары.
+  ctx.fillStyle = '#ffe6ad';
+  ctx.beginPath();
+  ctx.arc(L * 0.4, H * 0.08, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8563f';
+  ctx.fillRect(-L * 0.47, H * 0.06, 5, 7);
+  // Снег на крыше.
+  ctx.fillStyle = 'rgba(245,241,233,0.9)';
+  ctx.beginPath();
+  ctx.ellipse(-L * 0.02, -H * 0.43, L * 0.22, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawUaz(
+  ctx: CanvasRenderingContext2D,
+  car: TrafficCar,
+  col: { body: string; shade: string; glass: string },
+  time: number,
+): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.3, H * 0.32, H * 0.18, 8, time);
+  drawWheel(ctx, L * 0.3, H * 0.32, H * 0.18, 8, time);
+  ctx.fillStyle = col.body;
+  roundRect(ctx, -L * 0.47, -H * 0.48, L * 0.94, H * 0.76, 5);
+  ctx.fill();
+  ctx.fillStyle = col.shade;
+  ctx.fillRect(-L * 0.47, H * 0.12, L * 0.94, H * 0.1);
+  ctx.fillStyle = col.glass;
+  for (let i = 0; i < 3; i += 1) {
+    roundRect(ctx, -L * 0.34 + i * L * 0.23, -H * 0.36, L * 0.18, H * 0.18, 3);
+    ctx.fill();
+  }
+  // Запаска и решётка.
+  ctx.fillStyle = 'rgba(20,26,30,0.7)';
+  ctx.beginPath();
+  ctx.arc(-L * 0.48, -H * 0.12, H * 0.13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2b333a';
+  for (let i = 0; i < 4; i += 1) ctx.fillRect(L * 0.28 + i * 5, -H * 0.1, 3, H * 0.14);
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.44, H * 0.02, 5, H * 0.1);
+  ctx.fillStyle = 'rgba(245,241,233,0.9)';
+  ctx.fillRect(-L * 0.4, -H * 0.5, L * 0.8, 3);
+}
+
+function drawPickup(
+  ctx: CanvasRenderingContext2D,
+  car: TrafficCar,
+  col: { body: string; shade: string; glass: string },
+  time: number,
+): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.31, H * 0.3, H * 0.17, 8, time);
+  drawWheel(ctx, L * 0.28, H * 0.3, H * 0.17, 8, time);
+  // Кузов и кабина.
+  ctx.fillStyle = col.body;
+  roundRect(ctx, -L * 0.48, -H * 0.3, L * 0.98, H * 0.55, 4);
+  ctx.fill();
+  roundRect(ctx, L * 0.18, -H * 0.52, L * 0.3, H * 0.34, 4);
+  ctx.fill();
+  ctx.fillStyle = col.shade;
+  ctx.fillRect(-L * 0.48, H * 0.05, L * 0.66, H * 0.12);
+  // Открытый кузов с коробками.
+  ctx.fillStyle = '#8f6b47';
+  ctx.fillRect(-L * 0.46, -H * 0.28, L * 0.62, H * 0.1);
+  ctx.fillStyle = '#b98a58';
+  ctx.fillRect(-L * 0.4, -H * 0.4, L * 0.16, H * 0.15);
+  ctx.fillRect(-L * 0.22, -H * 0.36, L * 0.14, H * 0.11);
+  ctx.fillStyle = col.glass;
+  roundRect(ctx, L * 0.24, -H * 0.45, L * 0.18, H * 0.18, 3);
+  ctx.fill();
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.45, H * 0.02, 5, H * 0.09);
+  ctx.fillStyle = '#e8563f';
+  ctx.fillRect(-L * 0.47, H * 0.04, 5, 7);
+}
+
+function drawAmbulance(ctx: CanvasRenderingContext2D, car: TrafficCar, time: number): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.3, H * 0.3, H * 0.17, 8, time);
+  drawWheel(ctx, L * 0.3, H * 0.3, H * 0.17, 8, time);
+  ctx.fillStyle = '#e9e7dc';
+  roundRect(ctx, -L * 0.48, -H * 0.58, L * 0.96, H * 0.86, 6);
+  ctx.fill();
+  ctx.fillStyle = '#c43d32';
+  ctx.fillRect(-L * 0.48, -H * 0.08, L * 0.96, H * 0.12);
+  ctx.fillStyle = '#25343d';
+  roundRect(ctx, L * 0.18, -H * 0.42, L * 0.24, H * 0.2, 3);
+  ctx.fill();
+  // Крест.
+  ctx.fillStyle = '#c43d32';
+  ctx.fillRect(-L * 0.12, -H * 0.42, 8, H * 0.22);
+  ctx.fillRect(-L * 0.18, -H * 0.35, L * 0.14, 8);
+  // Маячок.
+  const on = Math.floor(time * 8) % 2 === 0;
+  ctx.fillStyle = on ? '#6fc6ff' : '#b63b35';
+  ctx.beginPath();
+  ctx.arc(0, -H * 0.64, 5, 0, Math.PI * 2);
+  ctx.fill();
+  if (on) {
+    const g = ctx.createRadialGradient(0, -H * 0.64, 2, 0, -H * 0.64, 38);
+    g.addColorStop(0, 'rgba(111,198,255,0.45)');
+    g.addColorStop(1, 'rgba(111,198,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-42, -H * 0.64 - 42, 84, 84);
+  }
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.44, H * 0.02, 5, H * 0.08);
+}
+
+function drawTractor(ctx: CanvasRenderingContext2D, car: TrafficCar, time: number): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.28, H * 0.3, H * 0.24, 4, time);
+  drawWheel(ctx, L * 0.28, H * 0.3, H * 0.14, 4, time);
+  ctx.fillStyle = '#c8543a';
+  roundRect(ctx, -L * 0.38, -H * 0.34, L * 0.55, H * 0.44, 4);
+  ctx.fill();
+  ctx.fillStyle = '#3b454b';
+  roundRect(ctx, -L * 0.12, -H * 0.56, L * 0.28, H * 0.26, 4);
+  ctx.fill();
+  ctx.fillStyle = '#9ed3df';
+  roundRect(ctx, -L * 0.06, -H * 0.52, L * 0.16, H * 0.16, 2);
+  ctx.fill();
+  // Труба и дымок.
+  ctx.fillStyle = '#2e363b';
+  ctx.fillRect(L * 0.06, -H * 0.74, 5, H * 0.24);
+  for (let i = 0; i < 3; i += 1) {
+    const t = (time * 0.4 + i * 0.22) % 1;
+    ctx.fillStyle = `rgba(210,215,215,${0.14 * (1 - t)})`;
+    ctx.beginPath();
+    ctx.arc(L * 0.08 + t * 22, -H * 0.76 - t * 34, 4 + t * 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.32, H * 0.02, 5, H * 0.08);
+}
+
+function drawFoodTruck(ctx: CanvasRenderingContext2D, car: TrafficCar, time: number): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.3, H * 0.29, H * 0.16, 6, time);
+  drawWheel(ctx, L * 0.28, H * 0.29, H * 0.16, 6, time);
+  ctx.fillStyle = '#c8b48e';
+  roundRect(ctx, -L * 0.48, -H * 0.55, L * 0.96, H * 0.84, 5);
+  ctx.fill();
+  ctx.fillStyle = '#3f938c';
+  ctx.fillRect(-L * 0.48, -H * 0.3, L * 0.96, H * 0.14);
+  // Окно и навес.
+  ctx.fillStyle = '#ffd88a';
+  roundRect(ctx, -L * 0.38, -H * 0.3, L * 0.44, H * 0.22, 3);
+  ctx.fill();
+  ctx.fillStyle = '#e3543c';
+  ctx.fillRect(-L * 0.42, -H * 0.34, L * 0.52, 4);
+  ctx.fillStyle = '#1a2026';
+  roundRect(ctx, -L * 0.26, -H * 0.52, L * 0.36, H * 0.13, 3);
+  ctx.fill();
+  ctx.fillStyle = '#f5c451';
+  ctx.font = `900 ${Math.max(6, H * 0.075)}px Onest, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ШАУРМА', -L * 0.08, -H * 0.455);
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.44, H * 0.02, 5, H * 0.08);
+}
+
+function drawLimo(ctx: CanvasRenderingContext2D, car: TrafficCar, time: number): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.3, H * 0.28, H * 0.16, 8, time);
+  drawWheel(ctx, L * 0.28, H * 0.28, H * 0.16, 8, time);
+  ctx.fillStyle = '#1d2026';
+  roundRect(ctx, -L * 0.49, -H * 0.34, L * 0.98, H * 0.5, 4);
+  ctx.fill();
+  ctx.fillStyle = '#2d333b';
+  roundRect(ctx, -L * 0.28, -H * 0.52, L * 0.58, H * 0.2, 3);
+  ctx.fill();
+  ctx.fillStyle = '#9fd6e4';
+  for (let i = 0; i < 3; i += 1) {
+    roundRect(ctx, -L * 0.24 + i * L * 0.24, -H * 0.47, L * 0.18, H * 0.12, 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(230,235,235,0.55)';
+  ctx.fillRect(-L * 0.48, H * 0.02, L * 0.96, 2);
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.46, H * 0.02, 5, H * 0.07);
+  ctx.fillStyle = '#e8563f';
+  ctx.fillRect(-L * 0.48, H * 0.02, 5, H * 0.07);
+}
+
+function drawScooter(ctx: CanvasRenderingContext2D, car: TrafficCar, time: number): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.3, H * 0.34, H * 0.13, 14, time);
+  drawWheel(ctx, L * 0.3, H * 0.34, H * 0.13, 14, time);
+  ctx.fillStyle = '#3f938c';
+  roundRect(ctx, -L * 0.22, -H * 0.1, L * 0.42, H * 0.22, 4);
+  ctx.fill();
+  // Курьер.
+  ctx.fillStyle = '#e3543c';
+  roundRect(ctx, -L * 0.02, -H * 0.58, L * 0.22, H * 0.42, 5);
+  ctx.fill();
+  ctx.fillStyle = '#f0c9a3';
+  ctx.beginPath();
+  ctx.arc(L * 0.09, -H * 0.66, H * 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f5c451';
+  roundRect(ctx, -L * 0.32, -H * 0.44, L * 0.24, H * 0.26, 3);
+  ctx.fill();
+  ctx.fillStyle = '#14181c';
+  ctx.font = `900 ${Math.max(5, H * 0.08)}px Onest, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ЕДА', -L * 0.2, -H * 0.31);
+  ctx.fillStyle = '#ffe6ad';
+  ctx.beginPath();
+  ctx.arc(L * 0.33, -H * 0.06, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawWedding(
+  ctx: CanvasRenderingContext2D,
+  car: TrafficCar,
+  col: { body: string; shade: string; glass: string },
+  time: number,
+): void {
+  const L = car.len;
+  const H = car.height;
+  drawWheel(ctx, -L * 0.28, H * 0.3, H * 0.17, 8, time);
+  drawWheel(ctx, L * 0.28, H * 0.3, H * 0.17, 8, time);
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.48, H * 0.24);
+  ctx.lineTo(-L * 0.45, -H * 0.1);
+  ctx.quadraticCurveTo(-L * 0.3, -H * 0.45, 0, -H * 0.45);
+  ctx.quadraticCurveTo(L * 0.28, -H * 0.42, L * 0.44, -H * 0.08);
+  ctx.lineTo(L * 0.47, H * 0.24);
+  ctx.closePath();
+  ctx.fillStyle = col.body;
+  ctx.fill();
+  ctx.fillStyle = col.glass;
+  roundRect(ctx, -L * 0.3, -H * 0.34, L * 0.23, H * 0.18, 3);
+  ctx.fill();
+  roundRect(ctx, L * 0.02, -H * 0.33, L * 0.24, H * 0.17, 3);
+  ctx.fill();
+  // Белые ленты и цветы.
+  ctx.strokeStyle = 'rgba(250,248,238,0.95)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.36, -H * 0.37);
+  ctx.quadraticCurveTo(0, -H * 0.58, L * 0.36, -H * 0.37);
+  ctx.stroke();
+  ctx.fillStyle = '#f5c451';
+  for (let i = 0; i < 5; i += 1) {
+    ctx.beginPath();
+    ctx.arc(-L * 0.32 + i * L * 0.16, -H * 0.4, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(L * 0.44, H * 0.02, 5, H * 0.08);
 }
 
 function drawTruck(

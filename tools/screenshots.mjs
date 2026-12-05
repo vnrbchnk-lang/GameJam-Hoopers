@@ -118,6 +118,37 @@ await page.evaluate(() => {
 await page.waitForTimeout(520);
 await page.screenshot({ path: path.join(out, '02-lubinsky.png') });
 
+// Омские ориентиры: каланча, Любочка, музей и редкий транспорт.
+await page.evaluate(() => {
+  const app = window.__OMSK__;
+  const s = app.model.state;
+  s.z = 26_000;
+  s.speed = 52;
+  s.phase = 'driving';
+  s.boarding = null;
+  s.lane = 1;
+  s.laneFloat = 1;
+  s.laneTarget = 1;
+  s.served = [true, false, false, false, false, false];
+  s.missed = [false, false, false, false, false, false];
+  s.nextStop = 1;
+  s.eventPlan = [];
+  s.doneEvents = [];
+  s.pendingEvent = null;
+  s.traffic = [
+    { id: 9101, lane: 0, laneFrom: 0, laneTo: 0, laneT: 1, z: s.z + 800, speed: 42, kind: 'retro', color: 0, len: 215, height: 78, hit: false, blink: 0, laneChangeIn: 9, wobble: 1, honkCooldown: 0 },
+    { id: 9102, lane: 2, laneFrom: 2, laneTo: 2, laneT: 1, z: s.z + 1300, speed: 48, kind: 'taxi', color: 2, len: 190, height: 82, hit: false, blink: 0, laneChangeIn: 9, wobble: 2, honkCooldown: 0 },
+  ];
+  document.getElementById('toasts')?.replaceChildren();
+  app.scene.effects.texts.length = 0;
+  app.scene.effects.shards.length = 0;
+  const loc = document.getElementById('location');
+  if (loc) loc.style.opacity = '0';
+  document.getElementById('radio')?.classList.remove('is-on');
+});
+await page.waitForTimeout(520);
+await page.screenshot({ path: path.join(out, '14-omsk.png') });
+
 // Мост: ванты, Иртыш, огни.
 await page.evaluate(() => {
   const app = window.__OMSK__;
