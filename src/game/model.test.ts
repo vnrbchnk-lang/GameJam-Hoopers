@@ -441,6 +441,49 @@ describe('game model', () => {
     expect(cars[0].z - cars[1].z).toBeGreaterThan(150);
   });
 
+  it('ведёт хвост за лидером без дёрганья', () => {
+    const m = model();
+    m.state.eventPlan = [];
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.state.z = 8_000;
+    m.state.speed = 0;
+    m.state.lane = 0;
+    m.state.laneFloat = 0;
+    m.state.laneTarget = 0;
+    const trafficCar = (id: number, z: number, speed: number) => ({
+      id,
+      lane: 1,
+      laneFrom: 1,
+      laneTo: 1,
+      laneT: 1,
+      z,
+      speed,
+      kind: 'car' as const,
+      color: 0,
+      len: 190,
+      height: 80,
+      hit: false,
+      blink: 0,
+      laneChangeIn: 99,
+      wobble: 0,
+      honkCooldown: 0,
+    });
+    m.state.traffic = [trafficCar(9301, 10_500, 40), trafficCar(9302, 10_200, 50)];
+    let last = 10_200;
+    let stalls = 0;
+    for (let i = 0; i < 180; i += 1) {
+      m.update(1 / 60, { lane: 0, brake: false });
+      const rear = m.state.traffic.find((car) => car.id === 9302);
+      if (!rear) break;
+      if (rear.z === last) stalls += 1;
+      last = rear.z;
+    }
+    // Хвост может стоять только на красном; на свободной дороге он едет
+    // каждый кадр, а не прыгает «шаг — стоп — шаг».
+    expect(stalls).toBeLessThan(3);
+  });
+
   it('не гасит светофор и очередь после проезда игрока', () => {
     const m = model();
     m.state.eventPlan = [];

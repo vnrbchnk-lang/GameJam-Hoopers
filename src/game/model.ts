@@ -850,13 +850,16 @@ export class GameModel {
       this.spawnBus();
     }
 
-    // Движение и перестроения.
-    for (const car of s.traffic) {
+    // Движение и перестроения. Ведём поток от передней машины к задней:
+    // хвост должен видеть уже сдвинувшегося лидера, иначе он дёргается.
+    const cars = [...s.traffic].sort((a, b) => b.z - a.z);
+    for (const car of cars) {
       const stopAt = this.trafficStopLimit(car);
       const nextZ = car.z + car.speed * PX_PER_KMH * dt;
       // Если лимит уже позади (машина догнала очередь), не двигаем её
-      // сквозь впереди стоящую: ждём, пока лидер освободит место.
-      car.z = nextZ <= stopAt ? nextZ : car.z;
+      // сквозь впереди стоящую. Если впереди — двигаем ровно до лимита,
+      // а не на полный шаг: иначе хвост прыгает вперёд-назад.
+      car.z = stopAt >= car.z ? Math.min(nextZ, stopAt) : car.z;
       car.wobble += dt;
       if (car.laneT < 1) {
         car.laneT = Math.min(1, car.laneT + dt / 1.1);

@@ -136,7 +136,7 @@ HUD сверху, крупный спидометр, кнопки «выше/н�
 | 2–4 скриншота | 4 ключевых в README (меню, игра, итоги, телефон); полная галерея — в `screenshots/` |
 | Оригинальность | Код, графика и звук созданы для проекта; шрифты — SIL OFL |
 | 436-ФЗ | 0+, без жестокости, эротики, рекламы и оскорблений |
-| Стабильность | 60 unit-тестов, smoke-тесты Chromium/WebKit, PWA-проверка, single-file release |
+| Стабильность | 61 unit-тест, smoke-тесты Chromium/WebKit, PWA-проверка, single-file release |
 
 ---
 
@@ -216,7 +216,7 @@ tools/
 ```bash
 npm ci
 npm run dev         # http://localhost:5173
-npm test            # 60 unit-тестов модели, событий, погоды, сейвов и слоёв
+npm test            # 61 unit-тест модели, событий, погоды, сейвов и слоёв
 npm run build       # dist/index.html — один самодостаточный файл для release
 npm run build:pages # dist-pages/ — хешированные файлы для GitHub Pages
 npm run shots       # скриншоты desktop + mobile (нужен Chromium Playwright)
@@ -235,7 +235,7 @@ CI публикует Pages-версию.
 
 ## Тестирование
 
-- **60 unit-тестов** (`npm test`): модель, события, погода, маршруты, сейвы, архив и границы слоёв.
+- **61 unit-тест** (`npm test`): модель, события, погода, маршруты, сейвы, архив и границы слоёв.
 - **Smoke-тесты** Chromium/WebKit: desktop, mobile landscape и portrait; старт, посадка, событие,
   салон, пауза, итоги, сейв, второй вечер, дневник, подшивка, FPS.
 - **PWA и single-file:** манифест, иконки, запуск с диска, ошибок в консоли нет.
