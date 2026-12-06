@@ -8,7 +8,7 @@ const WHITE = '#fffaf0';
 const INK = '#0a111a';
 const OFF = 'rgba(246,239,223,0.18)';
 
-/** Зебра и стоп-линия — под машинами. */
+/** Зебра — под машинами. */
 export function drawTrafficCrossings(
   ctx: CanvasRenderingContext2D,
   lights: TrafficLightState[],
