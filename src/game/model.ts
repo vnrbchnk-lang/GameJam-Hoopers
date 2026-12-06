@@ -25,6 +25,8 @@ const MAX_SPEED = 86;
 const ACCEL = 17;
 const BRAKE = 54;
 const VAN_LEN = 230;
+/** Маршрутка полностью прошла зебру: её центр ушёл за дальний край перехода. */
+export const RED_LIGHT_CLEARANCE = 110 + VAN_LEN / 2;
 const STOP_ZONE = 1200;
 /** Остановка: прижаться к тротуару и сбросить скорость. */
 export const STOP_RULES = {
@@ -372,7 +374,10 @@ export class GameModel {
     }
   }
 
-  /** Пересечение светофора: красный — штраф, зелёный и жёлтый — проезд. */
+  /**
+   * Полный проезд зебры: штраф за красный, только когда маршрутка прошла
+   * переход целиком — всеми колёсами, а не только носом.
+   */
   private checkTrafficLights(prevZ: number): void {
     const s = this.state;
     const delta = s.z - prevZ;
@@ -380,9 +385,10 @@ export class GameModel {
     // Телепорт (тесты, отладка) не должен штрафовать за свет позади.
     const teleport = delta > 2500;
     for (const light of s.trafficLights) {
-      if (light.passed || s.z < light.at) continue;
+      const clearZ = light.at + RED_LIGHT_CLEARANCE;
+      if (light.passed || s.z < clearZ) continue;
       light.passed = true;
-      if (teleport || light.phase !== 'red' || prevZ >= light.at) continue;
+      if (teleport || light.phase !== 'red' || prevZ >= clearZ) continue;
       const fine = Math.round(Math.max(0, s.money) * RED_LIGHT_FINE);
       s.money = Math.max(0, s.money - fine);
       s.condition = Math.max(0, s.condition - this.weatherDamage(RED_LIGHT_DAMAGE));

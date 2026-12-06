@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameModel } from './model';
+import { GameModel, RED_LIGHT_CLEARANCE } from './model';
 import { NIGHT_ROUTE, ROUTE, districtAt, totalWaiting } from './route';
 import { weatherForSeed } from './weather';
 import { buildRoster } from './passengers';
@@ -307,13 +307,14 @@ describe('game model', () => {
     expect(m.state.events.some((e) => e.type === 'miss')).toBe(true);
   });
 
-  it('штрафует за красный свет и пропускает на зелёный', () => {
+  it('штрафует за красный, только когда маршрутка полностью прошла зебру', () => {
     const red = model();
     red.state.eventPlan = [];
     red.state.traffic = [];
     red.state.hazards = [];
-    red.state.z = 33_995;
-    red.state.speed = 40;
+    red.state.money = 400;
+    red.state.z = 34_100;
+    red.state.speed = 0;
     red.state.lane = 1;
     red.state.laneFloat = 1;
     const redLight = red.state.trafficLights.find((l) => l.id === 'luby');
@@ -322,11 +323,18 @@ describe('game model', () => {
       redLight.phase = 'red';
       redLight.left = 4;
     }
-    red.state.money = 400;
-    const before = red.state.condition;
+    // Стоим на зебре: это ещё не «проехал на красный».
     red.update(1 / 60, { lane: 0, brake: false });
-    expect(red.state.z).toBeGreaterThan(34_000);
-    expect(red.state.condition).toBe(before - 2);
+    expect(red.state.money).toBe(400);
+    expect(red.state.condition).toBe(100);
+    expect(red.state.events.some((e) => e.type === 'redLight')).toBe(false);
+
+    // Полностью переехали переход на красный — вот теперь штраф.
+    red.state.z = 34_000 + RED_LIGHT_CLEARANCE - 3;
+    red.state.speed = 40;
+    red.update(1 / 60, { lane: 0, brake: false });
+    expect(red.state.z).toBeGreaterThan(34_000 + RED_LIGHT_CLEARANCE);
+    expect(red.state.condition).toBe(98);
     expect(red.state.money).toBe(300);
     const redEvent = red.state.events.find((e) => e.type === 'redLight');
     expect(redEvent).toBeTruthy();
@@ -336,7 +344,7 @@ describe('game model', () => {
     green.state.eventPlan = [];
     green.state.traffic = [];
     green.state.hazards = [];
-    green.state.z = 33_995;
+    green.state.z = 34_000 + RED_LIGHT_CLEARANCE - 3;
     green.state.speed = 40;
     green.state.lane = 1;
     green.state.laneFloat = 1;
