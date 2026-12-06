@@ -134,14 +134,22 @@ export function drawStopBack(a: StopArgs): void {
   ctx.fillStyle = lg;
   ctx.fillRect(-shelterW / 2 - 82, -222, 144, 144);
 
-  // Табличка на стойке справа от навеса.
+  // Табличка на стойке справа от навеса: тёплое свечение и белая окантовка.
   ctx.fillStyle = '#2e353d';
   ctx.fillRect(257, -136, 6, 134);
+  const signGlow = ctx.createRadialGradient(260, -142, 8, 260, -142, 130);
+  signGlow.addColorStop(0, 'rgba(245,196,81,0.32)');
+  signGlow.addColorStop(1, 'rgba(245,196,81,0)');
+  ctx.fillStyle = signGlow;
+  ctx.fillRect(120, -282, 280, 280);
   ctx.save();
   ctx.translate(260, -142);
   ctx.rotate(-0.015);
   ctx.fillStyle = '#f5c451';
   ctx.fillRect(-104, -22, 208, 38);
+  ctx.strokeStyle = 'rgba(255,250,240,0.92)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-104, -22, 208, 38);
   ctx.fillStyle = '#121820';
   ctx.font = '900 16px Unbounded, sans-serif';
   ctx.textAlign = 'center';
@@ -256,21 +264,66 @@ function drawBay(
   scale: number,
 ): void {
   const y = laneCenter(2);
+  const left = x - 700 * scale;
+  const top = y - 27 * scale;
+  const width = 1400 * scale;
+  const height = 54 * scale;
   ctx.save();
-  ctx.setLineDash([14 * scale, 10 * scale]);
-  ctx.lineWidth = Math.max(1, 2 * scale);
-  ctx.strokeStyle = off ? 'rgba(180,180,170,0.15)' : boarding ? '#f5c451' : 'rgba(245,196,81,0.42)';
-  ctx.strokeRect(x - 700 * scale, y - 26 * scale, 1400 * scale, 54 * scale);
-  ctx.setLineDash([]);
-  if (!off) {
-    ctx.fillStyle = boarding ? 'rgba(245,196,81,0.09)' : 'rgba(245,196,81,0.035)';
-    ctx.fillRect(x - 698 * scale, y - 24 * scale, 1396 * scale, 50 * scale);
-    ctx.fillStyle = 'rgba(245,196,81,0.6)';
-    ctx.font = `900 ${Math.max(7, 12 * scale)}px Onest, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('ОСТАНОВКА', x, y + 4 * scale);
+
+  if (off) {
+    ctx.setLineDash([14 * scale, 10 * scale]);
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.strokeStyle = 'rgba(180,180,170,0.15)';
+    ctx.strokeRect(left, top, width, height);
+    ctx.setLineDash([]);
+    ctx.restore();
+    return;
   }
+
+  // Карман светится и обведён сплошной яркой линией: его видно издалека.
+  const pulse = 0.78 + Math.sin(time * 3.2) * 0.22;
+  ctx.shadowColor = `rgba(245,196,81,${boarding ? 0.85 : 0.55})`;
+  ctx.shadowBlur = (boarding ? 26 : 16) * scale;
+  ctx.fillStyle = boarding ? 'rgba(245,196,81,0.2)' : 'rgba(245,196,81,0.1)';
+  ctx.fillRect(left, top, width, height);
+  ctx.shadowBlur = 0;
+
+  ctx.strokeStyle = boarding ? '#ffe08a' : '#f5c451';
+  ctx.lineWidth = Math.max(2, 3.5 * scale);
+  ctx.strokeRect(left, top, width, height);
+
+  // Яркий торец кармана и маячок на подходе.
+  ctx.fillStyle = '#ffd77a';
+  ctx.fillRect(left - 2 * scale, top - 5 * scale, 7 * scale, height + 10 * scale);
+  ctx.fillStyle = `rgba(255,215,122,${pulse})`;
+  ctx.beginPath();
+  ctx.arc(left + 6 * scale, top - 14 * scale, 5.5 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(8,14,22,0.5)';
+  ctx.lineWidth = 1.2 * scale;
+  ctx.stroke();
+
+  // Табличка на дороге у левого края: появляется раньше навеса.
+  const plateW = 152 * scale;
+  const plateH = 28 * scale;
+  const plateX = left + 88 * scale;
+  ctx.fillStyle = 'rgba(8,14,22,0.86)';
+  roundRectLocal(ctx, plateX - plateW / 2, y - plateH / 2, plateW, plateH, 7 * scale);
+  ctx.fill();
+  ctx.strokeStyle = boarding ? '#ffe08a' : '#f5c451';
+  ctx.lineWidth = Math.max(1.5, 2 * scale);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd77a';
+  ctx.font = `900 ${Math.max(8, 12 * scale)}px Onest, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ОСТАНОВКА', plateX, y + 1 * scale);
+
+  // Подпись у центра остаётся, когда левая табличка уже ушла за кадр.
+  ctx.fillStyle = 'rgba(245,196,81,0.92)';
+  ctx.font = `900 ${Math.max(7, 10 * scale)}px Onest, sans-serif`;
+  ctx.fillText('347 · ОСТАНОВКА', x, y + 4 * scale);
+
   if (boarding) {
     const a = 0.5 + Math.sin(time * 6) * 0.3;
     ctx.fillStyle = `rgba(245,196,81,${a})`;
