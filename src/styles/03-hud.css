@@ -140,6 +140,11 @@
   animation: salon-nudge 1.1s ease-in-out infinite;
 }
 
+@keyframes light-red {
+  0%, 100% { box-shadow: 0 0 0 2px var(--paper), 0 0 8px rgba(255, 90, 68, 0.7); }
+  50% { box-shadow: 0 0 0 2px var(--paper), 0 0 18px rgba(255, 90, 68, 1); }
+}
+
 @keyframes salon-nudge {
   0%, 100% { background: rgba(245, 196, 81, 0.08); }
   50% { background: rgba(245, 196, 81, 0.24); }
@@ -356,25 +361,29 @@
 .hud__light {
   position: absolute;
   top: 5px;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid var(--ink);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
   background: var(--muted);
-  box-shadow: 0 0 0 1.5px var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
   transform: translate(-50%, -50%) rotate(45deg);
-  transition: background 0.2s, opacity 0.2s;
+  transition: background 0.2s, opacity 0.2s, box-shadow 0.2s;
 }
 
 .hud__light[data-phase='green'] {
-  background: #6fd3a0;
+  background: #7ef0b0;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 8px rgba(126, 240, 176, 0.6);
 }
 
 .hud__light[data-phase='yellow'] {
   background: var(--yellow);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 8px rgba(245, 196, 81, 0.6);
 }
 
 .hud__light[data-phase='red'] {
   background: var(--red-2);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 14px rgba(255, 90, 68, 0.9);
+  animation: light-red 1.1s ease-in-out infinite;
 }
 
 .hud__light.is-passed {

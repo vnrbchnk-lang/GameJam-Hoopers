@@ -55,6 +55,8 @@ export class App {
   private runSeed = 0;
   private weatherOverride: WeatherId | null = null;
   private brakeSoundAt = -10;
+  private announcedLights = new Set<string>();
+  private warnedLights = new Set<string>();
 
   private screens: Record<ScreenName, HTMLElement>;
   private feedback: Feedback;
@@ -665,6 +667,8 @@ export class App {
     this.quitRequested = false;
     this.resultTimer = 0;
     this.resultShown = false;
+    this.announcedLights.clear();
+    this.warnedLights.clear();
     this.hud.reset();
     this.input.clear();
     this.input.setEnabled(false);
@@ -803,6 +807,7 @@ export class App {
           brake: this.input.brake,
         });
         this.handleEvents(events);
+        this.announceLights();
         this.audio.update(state.speed, this.scene.bridgeMix(state.z, this.route));
         this.audio.setDistrict(this.districtMusic(state.z));
         this.hud.update(state, this.route, this.model.runDuration);
@@ -822,6 +827,24 @@ export class App {
       this.scene.renderMenu(dt * (this.screen === 'result' ? 0.55 : 1), state, this.route);
     }
   };
+
+  /** Заблаговременная подсказка: сначала «светофор впереди», затем красный. */
+  private announceLights(): void {
+    const s = this.model.state;
+    for (const light of s.trafficLights) {
+      if (light.passed) continue;
+      const ahead = light.at - s.z;
+      if (ahead <= 0) continue;
+      if (ahead < 5200 && !this.announcedLights.has(light.id)) {
+        this.announcedLights.add(light.id);
+        this.feedback.toast('Светофор впереди', '');
+      }
+      if (ahead < 2400 && light.phase === 'red' && !this.warnedLights.has(light.id)) {
+        this.warnedLights.add(light.id);
+        this.feedback.toast('Красный — тормози', 'bad');
+      }
+    }
+  }
 
   private districtMusic(z: number): MusicId {
     const d = districtAt(z, this.route).id;
@@ -845,8 +868,17 @@ export class App {
         }
         case 'redLight': {
           this.audio.play('bell', { volume: 0.22, rate: 0.55 });
-          this.scene.effects.text(px, py - 86, '−5', '#ff7055', 28);
-          this.feedback.toast('Красный', 'bad');
+          this.scene.effects.text(
+            px,
+            py - 86,
+            ev.fine > 0 ? `−${ev.fine} ₽` : 'стоп',
+            '#ff7055',
+            28,
+          );
+          this.feedback.toast(
+            ev.fine > 0 ? `Красный · штраф ${ev.fine} ₽` : 'Красный — стоп',
+            'bad',
+          );
           this.buzz([14, 40, 14]);
           break;
         }

@@ -66,14 +66,15 @@ const VEHICLE_PROFILES: Record<TrafficCar['kind'], { len: number; height: number
   wedding: { len: 235, height: 88, speed: [38, 46] },
 };
 
-/** Светофор: зелёный, жёлтый, красный. Полный цикл — 16 секунд. */
-const LIGHT_GREEN = 8;
+/** Светофор: зелёный, жёлтый, красный. Красный — короткий, 4 секунды. */
+const LIGHT_GREEN = 7;
 const LIGHT_YELLOW = 2;
-const LIGHT_RED = 6;
+const LIGHT_RED = 4;
 const LIGHT_CYCLE = LIGHT_GREEN + LIGHT_YELLOW + LIGHT_RED;
-/** Штраф за проезд на красный: кузов и репутация, без остановки времени. */
-const RED_LIGHT_DAMAGE = 5;
-const RED_LIGHT_REP = -3;
+/** Штраф за проезд на красный: четверть выручки, лёгкая встряска кузова. */
+const RED_LIGHT_DAMAGE = 2;
+const RED_LIGHT_REP = -2;
+const RED_LIGHT_FINE = 0.25;
 
 function initialLight(def: TrafficLightDef): TrafficLightState {
   const t = ((def.offset % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE;
@@ -382,12 +383,14 @@ export class GameModel {
       if (light.passed || s.z < light.at) continue;
       light.passed = true;
       if (teleport || light.phase !== 'red' || prevZ >= light.at) continue;
+      const fine = Math.round(Math.max(0, s.money) * RED_LIGHT_FINE);
+      s.money = Math.max(0, s.money - fine);
       s.condition = Math.max(0, s.condition - this.weatherDamage(RED_LIGHT_DAMAGE));
       s.flash = Math.max(s.flash, 0.55);
       s.shake = Math.max(s.shake, 0.4);
       s.combo = 1;
       s.cleanTime = 0;
-      s.events.push({ type: 'redLight', light });
+      s.events.push({ type: 'redLight', light, fine });
       this.addReputation(RED_LIGHT_REP, 'Красный свет');
       if (s.condition <= 0) {
         this.fail('Маршрутка не пережила этот вечер');
@@ -836,7 +839,9 @@ export class GameModel {
 
     // Движение и перестроения.
     for (const car of s.traffic) {
-      car.z += car.speed * PX_PER_KMH * dt;
+      const stopAt = this.trafficStopLimit(car);
+      const nextZ = car.z + car.speed * PX_PER_KMH * dt;
+      car.z = stopAt >= car.z ? Math.min(nextZ, stopAt) : nextZ;
       car.wobble += dt;
       if (car.laneT < 1) {
         car.laneT = Math.min(1, car.laneT + dt / 1.1);
@@ -863,6 +868,29 @@ export class GameModel {
       if (car.blink > 0) car.blink = Math.max(0, car.blink - dt);
     }
     s.traffic = s.traffic.filter((c) => c.z > s.z - 3000 && c.z < s.z + 14_000);
+  }
+
+  /**
+   * Красный свет останавливает поток перед стоп-линией. Машины встают
+   * в очередь с интервалом, чтобы не слипались в одну; уже пересёкшие
+   * линию продолжают путь.
+   */
+  private trafficStopLimit(car: TrafficCar): number {
+    const s = this.state;
+    let limit = Number.POSITIVE_INFINITY;
+    for (const light of s.trafficLights) {
+      if (light.passed || light.phase !== 'red') continue;
+      if (car.z >= light.at || light.at - car.z > 2200) continue;
+      const queue = s.traffic.filter(
+        (other) =>
+          other !== car &&
+          other.lane === car.lane &&
+          other.z > car.z &&
+          other.z < light.at,
+      ).length;
+      limit = Math.min(limit, light.at - 200 - queue * 260);
+    }
+    return limit;
   }
 
   /**

@@ -322,11 +322,15 @@ describe('game model', () => {
       redLight.phase = 'red';
       redLight.left = 4;
     }
+    red.state.money = 400;
     const before = red.state.condition;
     red.update(1 / 60, { lane: 0, brake: false });
     expect(red.state.z).toBeGreaterThan(34_000);
-    expect(red.state.condition).toBe(before - 5);
-    expect(red.state.events.some((e) => e.type === 'redLight')).toBe(true);
+    expect(red.state.condition).toBe(before - 2);
+    expect(red.state.money).toBe(300);
+    const redEvent = red.state.events.find((e) => e.type === 'redLight');
+    expect(redEvent).toBeTruthy();
+    if (redEvent?.type === 'redLight') expect(redEvent.fine).toBe(100);
 
     const green = model();
     green.state.eventPlan = [];
@@ -345,6 +349,46 @@ describe('game model', () => {
     green.update(1 / 60, { lane: 0, brake: false });
     expect(green.state.condition).toBe(greenBefore);
     expect(green.state.events.some((e) => e.type === 'redLight')).toBe(false);
+  });
+
+  it('ставит поток перед красным светофором', () => {
+    const m = model();
+    m.state.eventPlan = [];
+    m.state.z = 33_000;
+    m.state.speed = 0;
+    m.state.lane = 0;
+    m.state.laneFloat = 0;
+    m.state.laneTarget = 0;
+    m.state.traffic = [
+      {
+        id: 1,
+        lane: 1,
+        laneFrom: 1,
+        laneTo: 1,
+        laneT: 1,
+        z: 33_100,
+        speed: 50,
+        kind: 'car',
+        color: 0,
+        len: 190,
+        height: 80,
+        hit: false,
+        blink: 0,
+        laneChangeIn: 9,
+        wobble: 0,
+        honkCooldown: 0,
+      },
+    ];
+    const light = m.state.trafficLights.find((l) => l.id === 'luby');
+    if (light) {
+      light.phase = 'red';
+      light.left = 3;
+    }
+    step(m, 1.5);
+    const car = m.state.traffic.find((c) => c.id === 1);
+    expect(car).toBeTruthy();
+    expect(car?.z).toBeLessThanOrEqual(33_800);
+    expect(car?.z).toBeGreaterThan(33_700);
   });
 
   it('damages the van on a collision', () => {

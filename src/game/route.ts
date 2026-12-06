@@ -170,9 +170,9 @@ const RADIO: RadioLine[] = [
  * на одном рейсе можно поймать зелёный, на другом — красный.
  */
 const LIGHTS: TrafficLightDef[] = [
-  { id: 'luby', at: 34_000, offset: 0 },
+  { id: 'luby', at: 34_000, offset: 2 },
   { id: 'bridge', at: 77_000, offset: 5.5 },
-  { id: 'left', at: 126_000, offset: 11 },
+  { id: 'left', at: 126_000, offset: 7 },
 ];
 
 const LANDMARKS: LandmarkDef[] = [
@@ -335,9 +335,9 @@ const NIGHT_RADIO: RadioLine[] = [
 ];
 
 const NIGHT_LIGHTS: TrafficLightDef[] = [
-  { id: 'amur', at: 28_000, offset: 3 },
-  { id: 'most60', at: 74_000, offset: 8.5 },
-  { id: 'chkalovsk', at: 116_000, offset: 1.5 },
+  { id: 'amur', at: 28_000, offset: 9 },
+  { id: 'most60', at: 74_000, offset: 12 },
+  { id: 'chkalovsk', at: 116_000, offset: 5 },
 ];
 
 const NIGHT_LANDMARKS: LandmarkDef[] = [

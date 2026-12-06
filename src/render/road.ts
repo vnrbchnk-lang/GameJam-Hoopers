@@ -151,7 +151,7 @@ export function drawRoad(args: RoadArgs): void {
   const dash = 74 * S;
   const gap = 58 * S;
   const offset = (scroll * S) % (dash + gap);
-  ctx.fillStyle = 'rgba(240,234,220,0.72)';
+  ctx.fillStyle = 'rgba(255,250,240,0.94)';
   for (const y of [ROAD_TOP + LANE_H, ROAD_TOP + LANE_H * 2]) {
     for (let x = -offset; x < w + dash; x += dash + gap) {
       ctx.fillRect(x, y - 2 * S, dash, Math.max(2, 4 * S));

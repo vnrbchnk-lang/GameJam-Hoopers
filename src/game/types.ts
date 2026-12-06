@@ -367,7 +367,7 @@ export type GameEvent =
   | { type: 'lane'; lane: number }
   | { type: 'brake' }
   | { type: 'collision'; car: TrafficCar }
-  | { type: 'redLight'; light: TrafficLightState }
+  | { type: 'redLight'; light: TrafficLightState; fine: number }
   | { type: 'honk'; car: TrafficCar; gap: number; ahead: boolean }
   | { type: 'pothole'; hazard: Hazard }
   | { type: 'ice' }
