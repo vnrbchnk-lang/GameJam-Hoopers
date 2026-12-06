@@ -79,7 +79,9 @@
 }
 
 .modal__cta {
-  margin-top: 23px;
+  display: flex;
+  width: fit-content;
+  margin: 23px auto 0;
   min-width: 150px;
 }
 
