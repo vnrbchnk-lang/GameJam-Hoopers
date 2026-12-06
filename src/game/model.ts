@@ -25,8 +25,11 @@ const MAX_SPEED = 86;
 const ACCEL = 17;
 const BRAKE = 54;
 const VAN_LEN = 230;
+/** Геометрия зебры: общая для модели и рендера, чтобы штраф совпадал с картинкой. */
+export const CROSSWALK_OFFSET = 62;
+export const CROSSWALK_WIDTH = 76;
 /** Маршрутка полностью прошла зебру: её центр ушёл за дальний край перехода. */
-export const RED_LIGHT_CLEARANCE = 110 + VAN_LEN / 2;
+export const RED_LIGHT_CLEARANCE = CROSSWALK_OFFSET + CROSSWALK_WIDTH / 2 + VAN_LEN / 2;
 const STOP_ZONE = 1200;
 /** Остановка: прижаться к тротуару и сбросить скорость. */
 export const STOP_RULES = {
@@ -77,11 +80,14 @@ const LIGHT_CYCLE = LIGHT_GREEN + LIGHT_YELLOW + LIGHT_RED;
 const RED_LIGHT_DAMAGE = 2;
 const RED_LIGHT_REP = -2;
 const RED_LIGHT_FINE = 0.25;
+/** Интервал между машинами в очереди и место остановки перед светофором. */
+const TRAFFIC_GAP = 30;
+const TRAFFIC_STOP_OFFSET = 200;
 
 function initialLight(def: TrafficLightDef): TrafficLightState {
   const t = ((def.offset % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE;
   if (t < LIGHT_GREEN) {
-    return { id: def.id, at: def.at, phase: 'green', left: LIGHT_GREEN - t, passed: false };
+    return { id: def.id, at: def.at, phase: 'green', left: LIGHT_GREEN - t, playerPassed: false };
   }
   if (t < LIGHT_GREEN + LIGHT_YELLOW) {
     return {
@@ -89,10 +95,10 @@ function initialLight(def: TrafficLightDef): TrafficLightState {
       at: def.at,
       phase: 'yellow',
       left: LIGHT_GREEN + LIGHT_YELLOW - t,
-      passed: false,
+      playerPassed: false,
     };
   }
-  return { id: def.id, at: def.at, phase: 'red', left: LIGHT_CYCLE - t, passed: false };
+  return { id: def.id, at: def.at, phase: 'red', left: LIGHT_CYCLE - t, playerPassed: false };
 }
 
 const DEFAULT_OPTIONS: Required<RunOptions> = {
@@ -386,8 +392,8 @@ export class GameModel {
     const teleport = delta > 2500;
     for (const light of s.trafficLights) {
       const clearZ = light.at + RED_LIGHT_CLEARANCE;
-      if (light.passed || s.z < clearZ) continue;
-      light.passed = true;
+      if (light.playerPassed || s.z < clearZ) continue;
+      light.playerPassed = true;
       if (teleport || light.phase !== 'red' || prevZ >= clearZ) continue;
       const fine = Math.round(Math.max(0, s.money) * RED_LIGHT_FINE);
       s.money = Math.max(0, s.money - fine);
@@ -407,7 +413,8 @@ export class GameModel {
 
   private updateTrafficLights(dt: number): void {
     for (const light of this.state.trafficLights) {
-      if (light.passed) continue;
+      // Фаза живёт независимо от того, проехал ли игрок: иначе за спиной
+      // красный «замерзает», машины едут, а пешеходы исчезают.
       light.left -= dt;
       let guard = 0;
       while (light.left <= 0 && guard < 4) {
@@ -847,7 +854,9 @@ export class GameModel {
     for (const car of s.traffic) {
       const stopAt = this.trafficStopLimit(car);
       const nextZ = car.z + car.speed * PX_PER_KMH * dt;
-      car.z = stopAt >= car.z ? Math.min(nextZ, stopAt) : nextZ;
+      // Если лимит уже позади (машина догнала очередь), не двигаем её
+      // сквозь впереди стоящую: ждём, пока лидер освободит место.
+      car.z = nextZ <= stopAt ? nextZ : car.z;
       car.wobble += dt;
       if (car.laneT < 1) {
         car.laneT = Math.min(1, car.laneT + dt / 1.1);
@@ -877,24 +886,22 @@ export class GameModel {
   }
 
   /**
-   * Красный свет останавливает поток перед светофором. Машины встают
-   * в очередь с интервалом, чтобы не слипались в одну; уже пересёкшие
-   * линию продолжают путь.
+   * Красный свет и впереди идущая машина задают предел движения.
+   * Ограничение считается по фактической позиции лидера, а не по номеру
+   * в очереди: иначе машина, уже стоящая близко, проскакивает вперёд.
    */
   private trafficStopLimit(car: TrafficCar): number {
     const s = this.state;
     let limit = Number.POSITIVE_INFINITY;
+    for (const other of s.traffic) {
+      if (other === car || other.lane !== car.lane || other.z <= car.z) continue;
+      const gap = (other.len + car.len) / 2 + TRAFFIC_GAP;
+      limit = Math.min(limit, other.z - gap);
+    }
     for (const light of s.trafficLights) {
-      if (light.passed || light.phase !== 'red') continue;
-      if (car.z >= light.at || light.at - car.z > 2200) continue;
-      const queue = s.traffic.filter(
-        (other) =>
-          other !== car &&
-          other.lane === car.lane &&
-          other.z > car.z &&
-          other.z < light.at,
-      ).length;
-      limit = Math.min(limit, light.at - 200 - queue * 260);
+      if (light.phase !== 'red') continue;
+      if (car.z >= light.at) continue;
+      limit = Math.min(limit, light.at - TRAFFIC_STOP_OFFSET);
     }
     return limit;
   }

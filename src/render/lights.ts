@@ -1,4 +1,5 @@
 import type { TrafficLightState } from '../game/types';
+import { CROSSWALK_OFFSET, CROSSWALK_WIDTH } from '../game/model';
 import { ROAD_BOTTOM, ROAD_TOP } from './road';
 
 const RED = '#ff6b52';
@@ -44,7 +45,7 @@ export function drawTrafficSignals(
     drawLightAheadSign(ctx, x, w, time, scale);
     if (x > w + 320 * scale) continue;
     drawSignal(ctx, x, light, time, scale);
-    if (light.phase === 'red' && !light.passed) drawCrossingPeople(ctx, x, time, scale);
+    if (light.phase === 'red') drawCrossingPeople(ctx, x, time, scale);
   }
 }
 
@@ -52,8 +53,8 @@ function drawCrossing(ctx: CanvasRenderingContext2D, x: number, scale: number): 
   ctx.save();
   // Зебра: короткие горизонтальные полосы-ступеньки через дорогу.
   // Начинается сразу за корпусом светофора, чтобы он не закрывал рисунок.
-  const crossX = x + 62 * scale;
-  const barW = 76 * scale;
+  const crossX = x + CROSSWALK_OFFSET * scale;
+  const barW = CROSSWALK_WIDTH * scale;
   const barH = 7 * scale;
   const step = barH + 11 * scale;
   const top = ROAD_TOP + 12 * scale;

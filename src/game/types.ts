@@ -85,8 +85,8 @@ export interface TrafficLightState {
   phase: TrafficLightPhase;
   /** Секунд до следующей фазы. */
   left: number;
-  /** Машина уже пересекла линию — второй раз не штрафуем. */
-  passed: boolean;
+  /** Игрок полностью проехал зебру — второй раз не штрафуем. */
+  playerPassed: boolean;
 }
 
 export type LandmarkKind =

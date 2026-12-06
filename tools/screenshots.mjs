@@ -18,6 +18,48 @@ if (!fs.existsSync(dist)) {
   process.exit(1);
 }
 
+async function showRedLight(target, z = 33_200) {
+  await target.evaluate((startZ) => {
+    const app = window.__OMSK__;
+    const s = app.model.state;
+    const trafficCar = (id, lane, z) => ({
+      id, lane, laneFrom: lane, laneTo: lane, laneT: 1, z, speed: 0,
+      kind: 'car', color: 0, len: 190, height: 82, hit: false, blink: 0,
+      laneChangeIn: 9, wobble: 0, honkCooldown: 0,
+    });
+    s.z = startZ;
+    s.speed = 0;
+    s.phase = 'driving';
+    s.boarding = null;
+    s.lane = 1;
+    s.laneFloat = 1;
+    s.laneTarget = 1;
+    s.nextStop = 1;
+    s.eventPlan = [];
+    s.doneEvents = [];
+    s.pendingEvent = null;
+    s.served = [true, false, false, false, false, false];
+    s.missed = [false, false, false, false, false, false];
+    s.traffic = [
+      trafficCar(9201, 1, startZ + 300),
+      trafficCar(9202, 1, startZ + 520),
+      trafficCar(9203, 2, startZ + 720),
+    ];
+    const light = s.trafficLights.find((l) => l.id === 'luby');
+    if (light) {
+      light.phase = 'red';
+      light.left = 4;
+    }
+    document.getElementById('toasts')?.replaceChildren();
+    app.scene.effects.texts.length = 0;
+    app.scene.effects.shards.length = 0;
+    const loc = document.getElementById('location');
+    if (loc) loc.style.opacity = '0';
+    document.getElementById('radio')?.classList.remove('is-on');
+  }, z);
+  await target.waitForTimeout(450);
+}
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
 const errors = [];
@@ -29,6 +71,11 @@ page.on('console', (m) => {
 await page.goto(`${pathToFileURL(dist).href}?seed=347`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
 await page.waitForTimeout(1800);
+// На чистом сейве первый запуск открывает обучение: для кадра меню закрываем.
+if (await page.locator('#modal-howto.is-open').count()) {
+  await page.click('#modal-howto [data-close="howto"]');
+  await page.waitForTimeout(250);
+}
 await page.screenshot({ path: path.join(out, '01-menu.png') });
 
 // OG-обложка 1200×630 из свежего меню.
@@ -117,6 +164,10 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(520);
 await page.screenshot({ path: path.join(out, '02-lubinsky.png') });
+
+// Светофор: красный, зебра, очередь машин.
+await showRedLight(page);
+await page.screenshot({ path: path.join(out, '15-light.png') });
 
 // Омские ориентиры: каланча, Любочка, музей и редкий транспорт.
 await page.evaluate(() => {
@@ -319,6 +370,9 @@ mp.on('console', (m) => {
 await mp.goto(`${pathToFileURL(dist).href}?seed=347`, { waitUntil: 'load' });
 await mp.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
 await mp.waitForTimeout(900);
+if (await mp.locator('#modal-howto.is-open').count()) {
+  await mp.click('#modal-howto [data-close="howto"]');
+}
 await mp.click('#btn-start');
 await mp.evaluate(() => window.__OMSK__.skipIntro());
 await mp.waitForTimeout(500);
@@ -352,6 +406,10 @@ await mp.evaluate(() => {
 });
 await mp.waitForTimeout(450);
 await mp.screenshot({ path: path.join(out, '05-mobile.png') });
+
+await showRedLight(mp, 33_400);
+await mp.screenshot({ path: path.join(out, '16-light-mobile.png') });
+
 await mp.click('#btn-salon');
 await mp.waitForTimeout(450);
 await mp.screenshot({ path: path.join(out, '06-salon.png') });

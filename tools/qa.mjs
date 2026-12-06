@@ -63,6 +63,11 @@ async function run(name, browserType, viewport, options = {}) {
   try {
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__OMSK_READY__ === true, null, { timeout: 20000 });
+    // Первый запуск сам открывает обучение — закрываем его перед стартом.
+    await page.waitForTimeout(750);
+    if (await page.locator('#modal-howto.is-open').count()) {
+      await page.click('#modal-howto [data-close="howto"]');
+    }
     await page.click('#btn-start');
     await page.evaluate(() => window.__OMSK__.skipIntro());
     await page.waitForTimeout(500);

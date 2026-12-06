@@ -171,6 +171,13 @@ export class App {
     this.audio.setMode('menu');
     this.updateSaveUi();
     this.applyLaunchAction();
+    // Первый запуск: короткое обучение само открывается поверх меню.
+    // После первого завершённого рейса больше не мешает.
+    if (this.save.runs === 0) {
+      window.setTimeout(() => {
+        if (this.screen === 'menu' && !this.anyModalOpen()) this.openModal('modal-howto');
+      }, 650);
+    }
     // Разблокируем звук при первом осознанном действии.
     const unlock = (): void => {
       void this.audio.unlock();
@@ -832,14 +839,18 @@ export class App {
   private announceLights(): void {
     const s = this.model.state;
     for (const light of s.trafficLights) {
-      if (light.passed) continue;
+      if (light.playerPassed) continue;
       const ahead = light.at - s.z;
       if (ahead <= 0) continue;
       if (ahead < 5200 && !this.announcedLights.has(light.id)) {
         this.announcedLights.add(light.id);
         this.feedback.toast('Светофор впереди', '');
       }
-      if (ahead < 2400 && light.phase === 'red' && !this.warnedLights.has(light.id)) {
+      // Предупреждение относим к конкретному красному: после зелёного
+      // следующий красный снова должен напомнить о торможении.
+      if (light.phase !== 'red') {
+        this.warnedLights.delete(light.id);
+      } else if (ahead < 2400 && !this.warnedLights.has(light.id)) {
         this.warnedLights.add(light.id);
         this.feedback.toast('Красный — тормози', 'bad');
       }

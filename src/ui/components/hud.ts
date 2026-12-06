@@ -152,7 +152,7 @@ export class Hud {
       const light = state.trafficLights[i];
       if (!light) continue;
       mark.dataset.phase = light.phase;
-      mark.classList.toggle('is-passed', light.passed);
+      mark.classList.toggle('is-passed', light.playerPassed);
     }
     // Подсказка телом: к остановке — вниз, у остановки — тормоз.
     const laneReady = state.laneFloat > 1.55;

@@ -244,7 +244,9 @@ export class Scene {
     for (let i = 0; i < route.stops.length; i += 1) {
       const stop = route.stops[i];
       const x = playerX + (stop.at - state.z) * S;
-      if (x < -500 * S || x > w + 500 * S) continue;
+      // Карман и его табличка начинаются на 700 px левее центра остановки:
+      // отсекаем по краю кармана, чтобы табличка не появлялась уже в кадре.
+      if (x < -700 * S || x > w + 700 * S) continue;
       drawStopBay(ctx, x, state, i, pal, this.time, S);
     }
 

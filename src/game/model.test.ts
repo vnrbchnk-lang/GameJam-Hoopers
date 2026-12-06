@@ -399,6 +399,69 @@ describe('game model', () => {
     expect(car?.z).toBeGreaterThan(33_700);
   });
 
+  it('держит интервал и не пускает вторую машину на красный', () => {
+    const m = model();
+    m.state.eventPlan = [];
+    m.state.z = 33_000;
+    m.state.speed = 0;
+    m.state.lane = 0;
+    m.state.laneFloat = 0;
+    m.state.laneTarget = 0;
+    const trafficCar = (id: number, z: number) => ({
+      id,
+      lane: 1,
+      laneFrom: 1,
+      laneTo: 1,
+      laneT: 1,
+      z,
+      speed: 50,
+      kind: 'car' as const,
+      color: 0,
+      len: 190,
+      height: 80,
+      hit: false,
+      blink: 0,
+      laneChangeIn: 9,
+      wobble: 0,
+      honkCooldown: 0,
+    });
+    m.state.traffic = [trafficCar(9001, 33_800), trafficCar(9002, 33_600)];
+    const light = m.state.trafficLights.find((l) => l.id === 'luby');
+    if (light) {
+      light.phase = 'red';
+      light.left = 3;
+    }
+    step(m, 1.5);
+    const cars = m.state.traffic
+      .filter((car) => car.id === 9001 || car.id === 9002)
+      .sort((a, b) => b.z - a.z);
+    expect(cars).toHaveLength(2);
+    expect(cars[0].z).toBeLessThan(34_000);
+    expect(cars[1].z).toBeLessThan(cars[0].z);
+    expect(cars[0].z - cars[1].z).toBeGreaterThan(150);
+  });
+
+  it('не гасит светофор и очередь после проезда игрока', () => {
+    const m = model();
+    m.state.eventPlan = [];
+    m.state.traffic = [];
+    m.state.hazards = [];
+    m.state.z = 34_000 + RED_LIGHT_CLEARANCE - 1;
+    m.state.speed = 30;
+    m.state.lane = 1;
+    m.state.laneFloat = 1;
+    const light = m.state.trafficLights.find((l) => l.id === 'luby');
+    if (light) {
+      light.phase = 'red';
+      light.left = 4;
+    }
+    m.update(1 / 60, { lane: 0, brake: false });
+    expect(light?.playerPassed).toBe(true);
+    expect(light?.phase).toBe('red');
+    step(m, 0.5);
+    expect(light?.left).toBeLessThan(4);
+  });
+
   it('damages the van on a collision', () => {
     const m = model();
     m.state.z = 10_000;
